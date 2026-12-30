@@ -1,0 +1,6 @@
+# Housekeeping configuration (rule 9 of the prototypes guidelines: superseded data is deleted on refresh).
+# keep_good: good runs kept per source. The sources are annual and the job runs monthly, so three runs cover
+# the current file and two previous downloads for comparison. The DIRCE file is ~58 MB per run.
+keep_good: 3
+# protected_paths: files or folders never deleted, e.g. source files behind published figures.
+protected_paths: []

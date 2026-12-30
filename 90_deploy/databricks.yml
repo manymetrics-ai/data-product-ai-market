@@ -15,6 +15,9 @@ variables:
     description: Schema of this product only (no shared schemas)
   landing_volume:
     description: Landing Volume (files as downloaded, before Bronze)
+  housekeeping_dry_run:
+    description: "true lists what housekeeping would delete; false deletes (standing rule: superseded data is deleted)"
+    default: "false"
 
 targets:
   dev:
@@ -29,3 +32,65 @@ targets:
 # The schema data_product_ai_market and the volume "landing" were created in Catalog Explorer
 # on 30/12/2026 (same as the other products), so the bundle does not declare them:
 # declaring an existing schema here would make the first deploy fail.
+
+resources:
+  jobs:
+    ai_market_ingest:
+      name: ai_market_ingest
+      description: Downloads the open-data sources of AI Market, refreshes the Bronze pipeline and deletes superseded downloads.
+      tasks:
+        - task_key: ingest_sources
+          environment_key: default
+          spark_python_task:
+            python_file: ../10_product/ai_market/ingest/ingest_sources.py
+            parameters:
+              - --sources
+              - ${workspace.file_path}/10_product/ai_market/ingest/sources.yaml
+              - --landing
+              - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+              - --code-dir
+              - ${workspace.file_path}/10_product/ai_market/ingest
+        - task_key: refresh_bronze
+          depends_on:
+            - task_key: ingest_sources
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.ai_market_bronze.id}
+        - task_key: housekeeping
+          depends_on:
+            - task_key: refresh_bronze
+          environment_key: default
+          spark_python_task:
+            python_file: ../10_product/ai_market/housekeeping/housekeeping.py
+            parameters:
+              - --landing
+              - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+              - --config
+              - ${workspace.file_path}/10_product/ai_market/housekeeping/protected.yaml
+              - --dry-run
+              - ${var.housekeeping_dry_run}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies:
+              - pyyaml
+              - requests
+      schedule:
+        quartz_cron_expression: "0 0 7 1 * ?"     # first day of every month, 07:00 (the sources are annual)
+        timezone_id: Europe/Madrid
+        pause_status: PAUSED                       # switched on after the first manual run
+
+  pipelines:
+    ai_market_bronze:
+      name: ai_market_bronze
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      development: true
+      root_path: ../10_product/ai_market/pipelines
+      libraries:
+        - file:
+            path: ../10_product/ai_market/pipelines/bronze.py
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+        contracts_dir: ${workspace.file_path}/10_product/ai_market/contracts

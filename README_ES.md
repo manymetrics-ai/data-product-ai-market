@@ -17,7 +17,19 @@ Producto independiente: su propio repositorio, su propio esquema en Databricks (
 |---|---|
 | `00_policies/`, `01_glossary/` | Copias de la versión fijada de manymetrics-standards |
 | `10_product/ai_market/` | Fuentes, contratos, pipelines y controles |
+| `tests/` | Pruebas de los lectores de fuentes y de la limpieza, que ejecuta la CI |
 | `90_deploy/` | Bundle de Databricks |
+
+## Fuentes (Bronze)
+
+| Fuente | Contenido | Formato | Tamaño por descarga |
+|---|---|---|---|
+| Eurostat `isoc_eb_ai` | Uso de IA por tramo de tamaño, España y UE-27 | JSON-stat | ~36 KB |
+| Eurostat `isoc_eb_ain2` | Uso de IA por actividad económica, España y UE-27 | JSON-stat | ~233 KB |
+| INE DIRCE, tabla 39372 | Empresas por comunidad, tramo de asalariados y grupo CNAE | JSON (API del INE) | ~58 MB |
+| INE encuesta TIC por comunidad, tabla 82404 | Uso de IA por comunidad y agrupación de actividad, empresas de 10 o más empleados | CSV | ~373 KB |
+
+El trabajo `ai_market_ingest` descarga cada fichero en el volumen landing, escribe sus filas y un manifiesto, refresca el pipeline `ai_market_bronze` (control de calidad con las reglas de los contratos de fuente: las filas que pasan van a `bronze_*` y el resto a `quarantine_*`) y borra las descargas superadas.
 
 Este repositorio contiene el código de carga de los datos abiertos y la metodología. Las estimaciones que salen de cruzar tablas se marcan como estimaciones y dicen qué suponen. Las cifras de Eurostat se usan para comparar con la UE y las del INE para la foto más reciente de España; nunca se combinan en una misma cifra.
 

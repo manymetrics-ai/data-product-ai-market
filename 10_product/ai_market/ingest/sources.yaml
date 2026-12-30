@@ -1,0 +1,48 @@
+# Sources of 03. Data Product - AI Market (Bronze, step 2 of the plan; stories MAN-55 to MAN-57).
+# Checked from a browser on 2026-12-30: status, size and structure in the comments.
+sources:
+  - source_name: eurostat_isoc_eb_ai
+    publisher: Eurostat
+    role: ai_use_by_size
+    # JSON-stat 2.0, ~36 KB: 8 size bands x 63 indicators x ES and EU27_2020 x 2021, 2023, 2024, 2025
+    url: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_eb_ai?geo=ES&geo=EU27_2020&unit=PC_ENT&lang=en
+    format: json
+    parser: eurostat_jsonstat
+    licence: Eurostat reuse policy, acknowledgement required
+    citation: "Source: Eurostat"
+    enabled: true
+  - source_name: eurostat_isoc_eb_ain2
+    publisher: Eurostat
+    role: ai_use_by_sector
+    # JSON-stat 2.0, ~233 KB: 50 NACE aggregates x 63 indicators x ES and EU27_2020 x 4 years; 2,580 cells flagged "u"
+    url: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_eb_ain2?geo=ES&geo=EU27_2020&unit=PC_ENT&lang=en
+    format: json
+    parser: eurostat_jsonstat
+    licence: Eurostat reuse policy, acknowledgement required
+    citation: "Source: Eurostat"
+    enabled: true
+  - source_name: ine_dirce_39372
+    publisher: INE
+    role: company_population
+    # INE Tempus JSON with metadata ids (tip=M), latest year only (nult=1), ~58 MB, 86,840 series:
+    # 20 territories (variable 349 national, 70 regions) x 13 employee bands (336) x 334 CNAE groups (393 total, 338 groups)
+    url: https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/39372?nult=1&tip=M
+    format: json
+    parser: ine_tempus_dirce
+    licence: CC BY 4.0
+    citation: "Fuente: INE"
+    enabled: true
+  - source_name: ine_eticce_ccaa_82404
+    publisher: INE
+    role: ai_use_by_region
+    # PC-Axis table 82404 as CSV (separator ;, decimal comma), ~373 KB, 2,481 rows:
+    # region x indicator x activity group (Total, Industria, Construccion, Servicios). Firms with 10 or more employees.
+    # The CSV has no period column: the period comes from the table title and is set here. A new table id is
+    # published every year, so this entry is updated once a year (maintenance cost in the note, section 4.10).
+    url: https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/82404.csv
+    format: csv
+    parser: ine_px_csv
+    reference_period: 2026-Q1
+    licence: CC BY 4.0
+    citation: "Fuente: INE"
+    enabled: true

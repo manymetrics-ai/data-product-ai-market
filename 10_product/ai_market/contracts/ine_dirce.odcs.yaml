@@ -1,0 +1,207 @@
+# Data contract (ODCS v3.2.0). Its quality rules are the quality gate before Bronze (MAN-54).
+apiVersion: v3.2.0
+kind: DataContract
+id: ai_market_source_ine_dirce
+name: INE DIRCE companies by region, employee band and CNAE group
+version: 1.0.0
+status: active
+domain: ai_adoption
+description:
+  purpose: Number of active companies on 1 January by autonomous community, employee band and CNAE 2009 group (INE table 39372).
+  usage: 'Source contract of the Bronze layer: its quality rules are the quality gate before Bronze.'
+  limitations: 'Public aggregated statistics. Licence: CC BY 4.0, cite "Fuente: INE". Dimensions are read from INE metadata
+    ids and codes, never from series names (decision 30/12/2026). Employee bands must add up to the total (control quarantine_ine_dirce_band_sum).'
+tags:
+- ai_market
+- source
+- bronze
+servers:
+- server: dev
+  type: databricks
+  host: https://dbc-603e49c2-97a5.cloud.databricks.com
+  catalog: workspace
+  schema: data_product_ai_market
+schema:
+- name: bronze_ine_dirce_companies
+  physicalName: bronze_ine_dirce_companies
+  physicalType: table
+  businessName: INE DIRCE companies by region, employee band and CNAE group
+  description: Number of active companies on 1 January by autonomous community, employee band and CNAE 2009 group (INE table
+    39372).
+  dataGranularityDescription: One row per series and year
+  authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://www.ine.es/jaxiT3/Tabla.htm?t=39372
+  properties:
+  - name: source_name
+    logicalType: string
+    physicalType: string
+    description: Source identifier in sources.yaml
+    required: true
+  - name: series_code
+    logicalType: string
+    physicalType: string
+    description: INE series code
+    required: true
+  - name: territory_level_code
+    logicalType: string
+    physicalType: string
+    description: national or region
+    required: true
+  - name: territory_code
+    logicalType: string
+    physicalType: string
+    description: INE territory code (00 national, 01 to 19 regions)
+    required: true
+  - name: territory_name
+    logicalType: string
+    physicalType: string
+    description: Territory label
+  - name: employee_band_id
+    logicalType: string
+    physicalType: string
+    description: INE value id of the employee band (variable 336)
+    required: true
+  - name: employee_band_name
+    logicalType: string
+    physicalType: string
+    description: Employee band label
+  - name: legal_form_id
+    logicalType: string
+    physicalType: string
+    description: INE value id of the legal form (variable 337, only Total)
+  - name: cnae_ine_code
+    logicalType: string
+    physicalType: string
+    description: INE code of the CNAE group (AAA = total)
+    required: true
+  - name: cnae_name
+    logicalType: string
+    physicalType: string
+    description: CNAE group label
+  - name: year_code
+    logicalType: string
+    physicalType: string
+    description: Reference year (companies on 1 January)
+    required: true
+  - name: companies_cnt
+    logicalType: integer
+    physicalType: long
+    description: Number of companies
+  - name: secret_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when INE does not publish the value for confidentiality
+  - name: source_url
+    logicalType: string
+    physicalType: string
+    description: URL the file was downloaded from
+  - name: licence_name
+    logicalType: string
+    physicalType: string
+    description: Licence of the source
+  - name: citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation required by the publisher
+  - name: extracted_at
+    logicalType: date
+    physicalType: timestamp
+    description: When the file was downloaded
+    required: true
+  - name: manifest_ok_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the download returned HTTP 200, a non-empty body and parsed rows
+  - name: content_sha256_code
+    logicalType: string
+    physicalType: string
+    description: SHA-256 of the downloaded file
+  - name: manifest_rows_cnt
+    logicalType: integer
+    physicalType: long
+    description: Rows parsed from the file in the ingest task
+  - name: source_file_name
+    logicalType: string
+    physicalType: string
+    description: Path of rows.jsonl in the landing Volume
+  quality:
+  - name: manifest_ok
+    description: The download and parsing of the file were correct
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: manifest_ok_flag = true
+  - name: extracted_at_present
+    description: The extraction date is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: extracted_at IS NOT NULL
+  - name: territory_present
+    description: Every row has a territory code
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: territory_code IS NOT NULL
+  - name: band_present
+    description: Every row has an employee band id
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: employee_band_id IS NOT NULL
+  - name: cnae_present
+    description: Every row has a CNAE code
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: cnae_ine_code IS NOT NULL
+  - name: year_is_year
+    description: The reference period is a four-digit year
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: year_code RLIKE '^[0-9]{4}$'
+  - name: value_present_unless_secret
+    description: The count is published unless it is secret
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: companies_cnt IS NOT NULL OR secret_flag
+  - name: count_not_negative
+    description: A count of companies is not negative
+    type: custom
+    dimension: accuracy
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: companies_cnt IS NULL OR companies_cnt >= 0
+team:
+  name: manymetrics.ai
+  members:
+  - username: manymetrics.ai
+    role: owner
+support:
+- channel: issues
+  url: https://github.com/manymetrics-ai/data-product-ai-market/issues
+customProperties:
+- property: layer
+  value: bronze
+- property: qualityEngine
+  value: databricks-lakeflow-expectations
+- property: quarantineTable
+  value: quarantine_ine_dirce_companies

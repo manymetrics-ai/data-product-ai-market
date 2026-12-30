@@ -1,0 +1,204 @@
+# Data contract (ODCS v3.2.0). Its quality rules are the quality gate before Bronze (MAN-54).
+apiVersion: v3.2.0
+kind: DataContract
+id: ai_market_source_eurostat_ai
+name: Eurostat AI use in enterprises
+version: 1.0.0
+status: active
+domain: ai_adoption
+description:
+  purpose: Share of enterprises using AI technologies by size band (isoc_eb_ai) and by economic activity (isoc_eb_ain2), Spain
+    and EU27_2020.
+  usage: 'Source contract of the Bronze layer: its quality rules are the quality gate before Bronze.'
+  limitations: 'Public aggregated statistics. Licence: Eurostat reuse policy, acknowledgement required. Cells flagged u (low
+    reliability) have no published value and are kept with low_reliability_flag = true; they never enter crossings or rankings.'
+tags:
+- ai_market
+- source
+- bronze
+servers:
+- server: dev
+  type: databricks
+  host: https://dbc-603e49c2-97a5.cloud.databricks.com
+  catalog: workspace
+  schema: data_product_ai_market
+schema:
+- name: bronze_eurostat_ai_values
+  physicalName: bronze_eurostat_ai_values
+  physicalType: table
+  businessName: Eurostat AI use in enterprises
+  description: Share of enterprises using AI technologies by size band (isoc_eb_ai) and by economic activity (isoc_eb_ain2),
+    Spain and EU27_2020.
+  dataGranularityDescription: One row per published cell (value or status flag)
+  authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://ec.europa.eu/eurostat/databrowser/view/isoc_eb_ai/default/table
+  properties:
+  - name: source_name
+    logicalType: string
+    physicalType: string
+    description: Source identifier in sources.yaml
+    required: true
+  - name: freq_code
+    logicalType: string
+    physicalType: string
+    description: Frequency
+  - name: size_emp_code
+    logicalType: string
+    physicalType: string
+    description: Size band code (10-49, 50-249, GE250, GE10...)
+    required: true
+  - name: size_emp_name
+    logicalType: string
+    physicalType: string
+    description: Size band label
+  - name: nace_r2_code
+    logicalType: string
+    physicalType: string
+    description: NACE Rev. 2 aggregate code
+    required: true
+  - name: nace_r2_name
+    logicalType: string
+    physicalType: string
+    description: NACE aggregate label
+  - name: indic_is_code
+    logicalType: string
+    physicalType: string
+    description: Indicator code (E_AI_TANY = any AI technology)
+    required: true
+  - name: indic_is_name
+    logicalType: string
+    physicalType: string
+    description: Indicator label
+  - name: unit_code
+    logicalType: string
+    physicalType: string
+    description: Unit (PC_ENT = percentage of enterprises)
+    required: true
+  - name: geo_code
+    logicalType: string
+    physicalType: string
+    description: Country or aggregate
+    required: true
+  - name: time_code
+    logicalType: string
+    physicalType: string
+    description: Reference year
+    required: true
+  - name: value_pct
+    logicalType: number
+    physicalType: double
+    description: Percentage of enterprises
+  - name: status_code
+    logicalType: string
+    physicalType: string
+    description: Eurostat status flag (u = low reliability)
+  - name: low_reliability_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when Eurostat flags the cell as low reliability
+  - name: source_url
+    logicalType: string
+    physicalType: string
+    description: URL the file was downloaded from
+  - name: licence_name
+    logicalType: string
+    physicalType: string
+    description: Licence of the source
+  - name: citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation required by the publisher
+  - name: extracted_at
+    logicalType: date
+    physicalType: timestamp
+    description: When the file was downloaded
+    required: true
+  - name: manifest_ok_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the download returned HTTP 200, a non-empty body and parsed rows
+  - name: content_sha256_code
+    logicalType: string
+    physicalType: string
+    description: SHA-256 of the downloaded file
+  - name: manifest_rows_cnt
+    logicalType: integer
+    physicalType: long
+    description: Rows parsed from the file in the ingest task
+  - name: source_file_name
+    logicalType: string
+    physicalType: string
+    description: Path of rows.jsonl in the landing Volume
+  quality:
+  - name: manifest_ok
+    description: The download and parsing of the file were correct
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: manifest_ok_flag = true
+  - name: extracted_at_present
+    description: The extraction date is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: extracted_at IS NOT NULL
+  - name: geo_present
+    description: Every row has a country or aggregate
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: geo_code IS NOT NULL
+  - name: time_is_year
+    description: The reference period is a four-digit year
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: time_code RLIKE '^[0-9]{4}$'
+  - name: indicator_present
+    description: Every row has an indicator
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: indic_is_code IS NOT NULL
+  - name: value_or_flag
+    description: A cell has a value or a status flag that explains why not
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: value_pct IS NOT NULL OR status_code IS NOT NULL
+  - name: rate_between_0_and_100
+    description: A percentage is between 0 and 100
+    type: custom
+    dimension: accuracy
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: value_pct IS NULL OR value_pct BETWEEN 0 AND 100
+team:
+  name: manymetrics.ai
+  members:
+  - username: manymetrics.ai
+    role: owner
+support:
+- channel: issues
+  url: https://github.com/manymetrics-ai/data-product-ai-market/issues
+customProperties:
+- property: layer
+  value: bronze
+- property: qualityEngine
+  value: databricks-lakeflow-expectations
+- property: quarantineTable
+  value: quarantine_eurostat_ai_values

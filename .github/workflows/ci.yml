@@ -18,3 +18,6 @@ jobs:
           ref: 8f6d788a7a0c91901d1eef2719dcb498dd20a7d3   # standards.lock.yaml, v1.0.0
           path: _standards
       - run: python _standards/ci/check_pinned.py --standards _standards --product .
+      - run: pip install pytest requests
+      - run: python 10_product/ai_market/contracts/validate_contracts.py .
+      - run: python -m pytest -q tests

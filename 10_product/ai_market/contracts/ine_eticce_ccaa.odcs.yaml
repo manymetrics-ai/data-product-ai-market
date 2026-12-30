@@ -1,0 +1,179 @@
+# Data contract (ODCS v3.2.0). Its quality rules are the quality gate before Bronze (MAN-54).
+apiVersion: v3.2.0
+kind: DataContract
+id: ai_market_source_ine_eticce_ccaa
+name: INE ICT survey in enterprises by region
+version: 1.0.0
+status: active
+domain: ai_adoption
+description:
+  purpose: Indicators of the ICT and e-commerce survey (ETICCE) by autonomous community and activity group, firms with 10
+    or more employees (INE table 82404). AI indicators refer to the first quarter of 2026.
+  usage: 'Source contract of the Bronze layer: its quality rules are the quality gate before Bronze.'
+  limitations: 'Public aggregated statistics. Licence: CC BY 4.0, cite "Fuente: INE". The CSV has no period column: the period
+    comes from sources.yaml. Regions come as labels only; Silver maps them to INE codes with a reference table and unmatched
+    labels go to quarantine. INE figures are never combined with Eurostat figures in one figure (decision 30/12/2026).'
+tags:
+- ai_market
+- source
+- bronze
+servers:
+- server: dev
+  type: databricks
+  host: https://dbc-603e49c2-97a5.cloud.databricks.com
+  catalog: workspace
+  schema: data_product_ai_market
+schema:
+- name: bronze_ine_eticce_ccaa_values
+  physicalName: bronze_ine_eticce_ccaa_values
+  physicalType: table
+  businessName: INE ICT survey in enterprises by region
+  description: Indicators of the ICT and e-commerce survey (ETICCE) by autonomous community and activity group, firms with
+    10 or more employees (INE table 82404). AI indicators refer to the first quarter of 2026.
+  dataGranularityDescription: One row per region, indicator and activity group
+  authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://www.ine.es/jaxi/Tabla.htm?tpx=82404
+  properties:
+  - name: source_name
+    logicalType: string
+    physicalType: string
+    description: Source identifier in sources.yaml
+    required: true
+  - name: territory_name
+    logicalType: string
+    physicalType: string
+    description: Region label as published
+    required: true
+  - name: indicator_code
+    logicalType: string
+    physicalType: string
+    description: Indicator code at the start of the label (D.1 = uses AI)
+    required: true
+  - name: indicator_name
+    logicalType: string
+    physicalType: string
+    description: Indicator label as published
+  - name: activity_group_name
+    logicalType: string
+    physicalType: string
+    description: Total Empresas, Industria, Construccion or Servicios
+    required: true
+  - name: reference_period_code
+    logicalType: string
+    physicalType: string
+    description: Reference period set in sources.yaml
+    required: true
+  - name: value_text
+    logicalType: string
+    physicalType: string
+    description: Value as published
+  - name: value_pct
+    logicalType: number
+    physicalType: double
+    description: Value as a number
+  - name: source_url
+    logicalType: string
+    physicalType: string
+    description: URL the file was downloaded from
+  - name: licence_name
+    logicalType: string
+    physicalType: string
+    description: Licence of the source
+  - name: citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation required by the publisher
+  - name: extracted_at
+    logicalType: date
+    physicalType: timestamp
+    description: When the file was downloaded
+    required: true
+  - name: manifest_ok_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the download returned HTTP 200, a non-empty body and parsed rows
+  - name: content_sha256_code
+    logicalType: string
+    physicalType: string
+    description: SHA-256 of the downloaded file
+  - name: manifest_rows_cnt
+    logicalType: integer
+    physicalType: long
+    description: Rows parsed from the file in the ingest task
+  - name: source_file_name
+    logicalType: string
+    physicalType: string
+    description: Path of rows.jsonl in the landing Volume
+  quality:
+  - name: manifest_ok
+    description: The download and parsing of the file were correct
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: manifest_ok_flag = true
+  - name: extracted_at_present
+    description: The extraction date is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: extracted_at IS NOT NULL
+  - name: territory_present
+    description: Every row has a region
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: territory_name IS NOT NULL AND territory_name <> ''
+  - name: indicator_code_present
+    description: The indicator code was read from the label
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: indicator_code IS NOT NULL
+  - name: period_present
+    description: The reference period is set
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: reference_period_code IS NOT NULL
+  - name: value_parsed
+    description: Every published value is a number
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: value_text IS NULL OR value_text IN ('', '.', '..', '-') OR value_pct IS NOT NULL
+  - name: rate_between_0_and_100
+    description: A percentage is between 0 and 100
+    type: custom
+    dimension: accuracy
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: value_pct IS NULL OR value_pct BETWEEN 0 AND 100
+team:
+  name: manymetrics.ai
+  members:
+  - username: manymetrics.ai
+    role: owner
+support:
+- channel: issues
+  url: https://github.com/manymetrics-ai/data-product-ai-market/issues
+customProperties:
+- property: layer
+  value: bronze
+- property: qualityEngine
+  value: databricks-lakeflow-expectations
+- property: quarantineTable
+  value: quarantine_ine_eticce_ccaa_values

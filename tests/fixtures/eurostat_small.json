@@ -1,0 +1,10 @@
+{"version":"2.0","class":"dataset","id":["freq","size_emp","nace_r2","indic_is","unit","geo","time"],"size":[1,2,1,1,1,2,2],
+ "dimension":{"freq":{"category":{"index":{"A":0},"label":{"A":"Annual"}}},
+  "size_emp":{"category":{"index":{"10-49":0,"GE250":1},"label":{"10-49":"From 10 to 49 persons employed","GE250":"250 persons employed or more"}}},
+  "nace_r2":{"category":{"index":{"C10-S951_X_K":0},"label":{"C10-S951_X_K":"All activities without financial sector"}}},
+  "indic_is":{"category":{"index":{"E_AI_TANY":0},"label":{"E_AI_TANY":"Enterprises use at least one of the AI technologies"}}},
+  "unit":{"category":{"index":{"PC_ENT":0},"label":{"PC_ENT":"Percentage of enterprises"}}},
+  "geo":{"category":{"index":{"EU27_2020":0,"ES":1},"label":{"EU27_2020":"European Union","ES":"Spain"}}},
+  "time":{"category":{"index":{"2024":0,"2025":1},"label":{"2024":"2024","2025":"2025"}}}},
+ "value":{"0":11.84,"1":17.04,"2":8.56,"3":17.17,"4":41.17,"5":55.03,"6":43.96},
+ "status":{"7":"u"}}
