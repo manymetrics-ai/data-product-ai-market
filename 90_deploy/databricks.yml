@@ -25,3 +25,17 @@ targets:
       catalog: workspace
       schema: data_product_ai_market
       landing_volume: landing
+
+resources:
+  schemas:
+    data_product_ai_market:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "03. Data Product - AI Market. Own schema, no shared objects with other products."
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.data_product_ai_market.name}
+      name: ${var.landing_volume}
+      volume_type: MANAGED
+      comment: "Files as downloaded, before Bronze. Superseded files are deleted on refresh (housekeeping)."
