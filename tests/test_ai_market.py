@@ -49,3 +49,39 @@ def test_housekeeping_keeps_three_good_runs_and_the_latest():
     runs.append({"name": "20260115", "path": "/x/20260115", "ok": False})
     delete = housekeeping.plan(runs, dt.date(2026, 12, 30), keep_good=3)
     assert sorted(delete) == ["/x/20260101", "/x/20260115", "/x/20260201", "/x/20260301"]
+
+
+# ---------- Correspondence tables (approved 30/12/2026) ----------
+import csv  # noqa: E402
+
+REF = os.path.join(ROOT, "10_product", "ai_market", "reference")
+
+
+def _ref(name):
+    with open(os.path.join(REF, name), encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_band_table_covers_the_13_dirce_bands():
+    rows = _ref("employee_band_to_size_emp.csv")
+    assert len(rows) == 13 and len({r["employee_band_id"] for r in rows}) == 13
+    by = {r["employee_band_name"]: r["size_emp_code"] for r in rows}
+    assert by["De 200 a 249"] == "50-249" and by["De 250 a 999"] == "GE250" and by["Total"] == ""
+
+
+def test_cnae_table_scope_and_classification_versions():
+    rows = _ref("cnae_ine_to_nace_eurostat.csv")
+    assert len(rows) == 82 and len({r["cnae_ine_code"] for r in rows}) == 82
+    scope = [r for r in rows if r["in_ai_survey_scope_flag"] == "true"]
+    assert len(scope) == 63 and all(r["nace_eurostat_code"] for r in scope)
+    assert all(r["source_classification_code"] == "CNAE_2009" and r["target_classification_code"] == "NACE_R2" for r in rows)
+    by = {r["cnae_ine_code"]: r for r in rows}
+    assert by["BJX"]["cnae_2009_code"] == "19" and by["BJX"]["nace_eurostat_code"] == "C19"
+    assert by["BCX"]["cnae_2009_code"] == "12" and by["GCX"]["nace_eurostat_code"] == "J62_J63"
+    assert by["GEX"]["in_ai_survey_scope_flag"] == "false" and by["JFB"]["nace_eurostat_code"] == "S951"
+
+
+def test_territory_table_has_the_19_regions_and_the_national_total():
+    rows = _ref("eticce_territory_to_ine.csv")
+    codes = sorted(r["territory_code"] for r in rows)
+    assert codes == [f"{i:02d}" for i in range(0, 20)]

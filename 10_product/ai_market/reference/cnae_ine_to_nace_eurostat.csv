@@ -1,0 +1,83 @@
+cnae_ine_code,cnae_2009_code,cnae_name,nace_eurostat_code,in_ai_survey_scope_flag,source_classification_code,target_classification_code
+AFX,05,"Extracción de antracita, hulla y lignito",,false,CNAE_2009,NACE_R2
+AGX,06,Extracción de crudo de petróleo y gas natural,,false,CNAE_2009,NACE_R2
+AHX,07,Extracción de minerales metálicos,,false,CNAE_2009,NACE_R2
+AIX,08,Otras industrias extractivas,,false,CNAE_2009,NACE_R2
+AJX,09,Actividades de apoyo a las industrias extractivas,,false,CNAE_2009,NACE_R2
+BAX,10,Industria de la alimentación,C10-C12,true,CNAE_2009,NACE_R2
+BBX,11,Fabricación de bebidas,C10-C12,true,CNAE_2009,NACE_R2
+BCX,12,Industria del tabaco,C10-C12,true,CNAE_2009,NACE_R2
+BDX,13,Industria textil,C13-C15,true,CNAE_2009,NACE_R2
+BEX,14,Confección de prendas de vestir,C13-C15,true,CNAE_2009,NACE_R2
+BFX,15,Industria del cuero y del calzado,C13-C15,true,CNAE_2009,NACE_R2
+BGX,16,"Industria de la madera y del corcho, excepto muebles; cestería y espartería",C16-C18,true,CNAE_2009,NACE_R2
+BHX,17,Industria del papel,C16-C18,true,CNAE_2009,NACE_R2
+BIX,18,Artes gráficas y reproducción de soportes grabados,C16-C18,true,CNAE_2009,NACE_R2
+BJX,19,Coquerías y refino de petróleo,C19,true,CNAE_2009,NACE_R2
+CAX,20,Industria química,C20,true,CNAE_2009,NACE_R2
+CBX,21,Fabricación de productos farmacéuticos,C21,true,CNAE_2009,NACE_R2
+CCX,22,Fabricación de productos de caucho y plásticos,C22_C23,true,CNAE_2009,NACE_R2
+CDX,23,Fabricación de otros productos minerales no metálicos,C22_C23,true,CNAE_2009,NACE_R2
+CEX,24,"Metalurgia; fabricación de productos de hierro, acero y ferroaleaciones",C24_C25,true,CNAE_2009,NACE_R2
+CFX,25,"Fabricación de productos metálicos, excepto maquinaria y equipo",C24_C25,true,CNAE_2009,NACE_R2
+CGX,26,"Fabricación de productos informáticos, electrónicos y ópticos",C26,true,CNAE_2009,NACE_R2
+CHX,27,Fabricación de material y equipo eléctrico,C27,true,CNAE_2009,NACE_R2
+CIX,28,Fabricación de maquinaria y equipo n.c.o.p.,C28,true,CNAE_2009,NACE_R2
+CJX,29,"Fabricación de vehículos de motor, remolques y semirremolques",C29_C30,true,CNAE_2009,NACE_R2
+DAX,30,Fabricación de otro material de transporte,C29_C30,true,CNAE_2009,NACE_R2
+DBX,31,Fabricación de muebles,C31-C33,true,CNAE_2009,NACE_R2
+DCX,32,Otras industrias manufactureras,C31-C33,true,CNAE_2009,NACE_R2
+DDX,33,Reparación e instalación de maquinaria y equipo,C31-C33,true,CNAE_2009,NACE_R2
+DFX,35,"Suministro de energía eléctrica, gas, vapor y aire acondicionado",D35,true,CNAE_2009,NACE_R2
+DGX,36,"Captación, depuración y distribución de agua",E,true,CNAE_2009,NACE_R2
+DHX,37,Recogida y tratamiento de aguas residuales,E,true,CNAE_2009,NACE_R2
+DIX,38,"Recogida, tratamiento y eliminación de residuos; valorización",E,true,CNAE_2009,NACE_R2
+DJX,39,Actividades de descontaminación y otros servicios de gestión de residuos,E,true,CNAE_2009,NACE_R2
+EBX,41,Construcción de edificios,F,true,CNAE_2009,NACE_R2
+ECX,42,Ingeniería civil,F,true,CNAE_2009,NACE_R2
+EDX,43,Actividades de construcción especializada,F,true,CNAE_2009,NACE_R2
+EFX,45,Venta y reparación de vehículos de motor y motocicletas,G45,true,CNAE_2009,NACE_R2
+EGX,46,"Comercio al por mayor e intermediarios del comercio, excepto de vehículos de motor y motocicletas",G46,true,CNAE_2009,NACE_R2
+EHX,47,"Comercio al por menor, excepto de vehículos de motor y motocicletas",G47,true,CNAE_2009,NACE_R2
+EJX,49,Transporte terrestre y por tubería,H,true,CNAE_2009,NACE_R2
+FAX,50,Transporte marítimo y por vías navegables interiores,H,true,CNAE_2009,NACE_R2
+FBX,51,Transporte aéreo,H,true,CNAE_2009,NACE_R2
+FCX,52,Almacenamiento y actividades anexas al transporte,H,true,CNAE_2009,NACE_R2
+FDX,53,Actividades postales y de correos,H,true,CNAE_2009,NACE_R2
+FFX,55,Servicios de alojamiento,I55,true,CNAE_2009,NACE_R2
+FGX,56,Servicios de comidas y bebidas,I,true,CNAE_2009,NACE_R2
+FIX,58,Edición,J58-J60,true,CNAE_2009,NACE_R2
+FJX,59,"Actividades cinematográficas, de vídeo y de programas de televisión, grabación de sonido y edición musical",J58-J60,true,CNAE_2009,NACE_R2
+GAX,60,Actividades de programación y emisión de radio y televisión,J58-J60,true,CNAE_2009,NACE_R2
+GBX,61,Telecomunicaciones,J61,true,CNAE_2009,NACE_R2
+GCX,62,"Programación, consultoría y otras actividades relacionadas con la informática",J62_J63,true,CNAE_2009,NACE_R2
+GDX,63,Servicios de información,J62_J63,true,CNAE_2009,NACE_R2
+GEX,64,"Servicios financieros, excepto seguros y fondos de pensiones",,false,CNAE_2009,NACE_R2
+GFX,65,"Seguros, reaseguros y fondos de pensiones, excepto Seguridad Social obligatoria",,false,CNAE_2009,NACE_R2
+GGX,66,Actividades auxiliares a los servicios financieros y a los seguros,,false,CNAE_2009,NACE_R2
+GIX,68,Actividades inmobiliarias,L68,true,CNAE_2009,NACE_R2
+GJX,69,Actividades jurídicas y de contabilidad,M69-M71,true,CNAE_2009,NACE_R2
+HAX,70,Actividades de las sedes centrales; actividades de consultoría de gestión empresarial,M69-M71,true,CNAE_2009,NACE_R2
+HBX,71,Servicios técnicos de arquitectura e ingeniería; ensayos y análisis técnicos,M69-M71,true,CNAE_2009,NACE_R2
+HCX,72,Investigación y desarrollo,M72,true,CNAE_2009,NACE_R2
+HDX,73,Publicidad y estudios de mercado,M73-M75,true,CNAE_2009,NACE_R2
+HEX,74,"Otras actividades profesionales, científicas y técnicas",M73-M75,true,CNAE_2009,NACE_R2
+HFX,75,Actividades veterinarias,M73-M75,true,CNAE_2009,NACE_R2
+HHX,77,Actividades de alquiler,N77-N82_X_N79,true,CNAE_2009,NACE_R2
+HIX,78,Actividades relacionadas con el empleo,N77-N82_X_N79,true,CNAE_2009,NACE_R2
+HJX,79,"Actividades de agencias de viajes, operadores turísticos, servicios de reservas y actividades relacionadas con los mismos",N79,true,CNAE_2009,NACE_R2
+IAX,80,Actividades de seguridad e investigación,N77-N82_X_N79,true,CNAE_2009,NACE_R2
+IBX,81,Servicios a edificios y actividades de jardinería,N77-N82_X_N79,true,CNAE_2009,NACE_R2
+ICX,82,Actividades administrativas de oficina y otras actividades auxiliares a las empresas,N77-N82_X_N79,true,CNAE_2009,NACE_R2
+IFX,85,Educación,,false,CNAE_2009,NACE_R2
+IGX,86,Actividades sanitarias,,false,CNAE_2009,NACE_R2
+IHX,87,Asistencia en establecimientos residenciales,,false,CNAE_2009,NACE_R2
+IIX,88,Actividades de servicios sociales sin alojamiento,,false,CNAE_2009,NACE_R2
+JAX,90,"Actividades de creación, artísticas y espectáculos",,false,CNAE_2009,NACE_R2
+JBX,91,"Actividades de bibliotecas, archivos, museos y otras actividades culturales",,false,CNAE_2009,NACE_R2
+JCX,92,Actividades de juegos de azar y apuestas,,false,CNAE_2009,NACE_R2
+JDX,93,"Actividades deportivas, recreativas y de entretenimiento",,false,CNAE_2009,NACE_R2
+JEX,94,Actividades asociativas,,false,CNAE_2009,NACE_R2
+JFX,95,"Reparación de ordenadores, efectos personales y artículos de uso doméstico",,false,CNAE_2009,NACE_R2
+JGX,96,Otros servicios personales,,false,CNAE_2009,NACE_R2
+JFB,95.1,Reparación de ordenadores y equipos de comunicación,S951,true,CNAE_2009,NACE_R2

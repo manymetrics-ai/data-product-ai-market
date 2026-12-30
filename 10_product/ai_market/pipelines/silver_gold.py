@@ -1,0 +1,211 @@
+"""Silver and Gold of AI Market (step 3 of the plan; crossings C1, C2, C3 and C9, approved on 30/12/2026).
+
+Silver: Bronze rows with the approved correspondence tables (reference/) and their controls.
+Gold: the crossings. Every estimate says what it assumes; INE and Eurostat figures are never combined in one figure.
+"""
+import csv
+import os
+
+import dlt
+from pyspark.sql import Window
+from pyspark.sql import functions as F
+
+REFERENCE = spark.conf.get("reference_dir")  # noqa: F821
+LAST_NACE_R2_YEAR = "2025"       # Eurostat years after this are NACE Rev. 2.1: quarantine until mapped
+NON_SIGNIFICANT_MIN_CNT = 100    # own quality rule, not an official Eurostat threshold (decision 30/12/2026)
+AI_ANY = "E_AI_TANY"             # enterprises using at least one AI technology
+SIZES = ["10-49", "50-249", "GE250"]
+
+
+def _ref(name):
+    with open(os.path.join(REFERENCE, name), encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return spark.createDataFrame(rows)  # noqa: F821 (small table read with Python, no collect needed)
+
+
+def norm(col):
+    """Label used for comparisons: lower case, no accents, single spaces."""
+    c = F.lower(F.trim(F.regexp_replace(F.col(col), r"\s+", " ")))
+    return F.translate(c, "áéíóúàèìòùäëïöüâêîôûñç", "aeiouaeiouaeiouaeiounc")
+
+
+# ---------------- Silver ----------------
+
+@dlt.view(comment="DIRCE rows at division level (and group 95.1) with the correspondence tables and the label check")
+def stg_silver_ine_dirce():
+    b = (dlt.read("bronze_ine_dirce_companies")
+         .where(F.col("cnae_ine_code").rlike("^..X$") | (F.col("cnae_ine_code") == "JFB")))
+    cnae = _ref("cnae_ine_to_nace_eurostat.csv").withColumnRenamed("cnae_name", "ref_cnae_name") \
+        .withColumn("in_ai_survey_scope_flag", F.col("in_ai_survey_scope_flag") == "true")
+    band = _ref("employee_band_to_size_emp.csv").select("employee_band_id", "size_emp_code")
+    out = b.join(cnae, "cnae_ine_code", "left").join(band, "employee_band_id", "left")
+    reason = (F.when(F.col("ref_cnae_name").isNull(), F.lit("cnae_code_not_in_reference"))
+              .when(norm("cnae_name") != norm("ref_cnae_name"), F.lit("cnae_label_changed"))
+              .when(F.col("size_emp_code").isNull(), F.lit("band_not_in_reference")))
+    return out.withColumn("quarantine_reason_name", reason)
+
+
+@dlt.table(comment="DIRCE companies by territory, CNAE 2009 division, Eurostat aggregate and size band (Total band excluded)",
+           table_properties={"product": "ai_market", "layer": "silver"})
+@dlt.expect("labels_and_codes_match_reference", "quarantine_reason_name IS NULL")
+def silver_ine_dirce_companies():
+    return (dlt.read("stg_silver_ine_dirce").where(F.col("quarantine_reason_name").isNull())
+            .where(F.col("size_emp_code") != "")
+            .select("year_code", "territory_level_code", "territory_code", "territory_name", "cnae_ine_code",
+                    "cnae_2009_code", "cnae_name", "nace_eurostat_code", "in_ai_survey_scope_flag",
+                    "employee_band_id", "employee_band_name", "size_emp_code", "companies_cnt", "secret_flag",
+                    "source_classification_code", "target_classification_code", "source_url", "citation_name",
+                    "licence_name", "extracted_at"))
+
+
+@dlt.table(comment="DIRCE rows whose CNAE code or label no longer matches the correspondence table",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_ine_dirce():
+    return dlt.read("stg_silver_ine_dirce").where(F.col("quarantine_reason_name").isNotNull())
+
+
+@dlt.view(comment="Eurostat percentages with the classification version")
+def stg_silver_eurostat():
+    return (dlt.read("bronze_eurostat_ai_values").where(F.col("unit_code") == "PC_ENT")
+            .withColumn("classification_code", F.lit("NACE_R2"))
+            .withColumn("quarantine_reason_name",
+                        F.when(F.col("time_code") > LAST_NACE_R2_YEAR, F.lit("nace_rev_2_1_correspondence_pending"))))
+
+
+@dlt.table(comment="Eurostat AI use by size band and sector, NACE Rev. 2 years only",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_eurostat_ai_rates():
+    return dlt.read("stg_silver_eurostat").where(F.col("quarantine_reason_name").isNull()) \
+        .drop("quarantine_reason_name")
+
+
+@dlt.table(comment="Eurostat rows held back: years in NACE Rev. 2.1 without an official correspondence yet",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_eurostat_ai_rates():
+    return dlt.read("stg_silver_eurostat").where(F.col("quarantine_reason_name").isNotNull())
+
+
+@dlt.view(comment="INE ICT survey by region with the INE region code")
+def stg_silver_eticce():
+    ter = _ref("eticce_territory_to_ine.csv").select(norm("territory_name").alias("ter_key"), "territory_code")
+    b = dlt.read("bronze_ine_eticce_ccaa_values").withColumn("ter_key", norm("territory_name"))
+    return (b.join(ter, "ter_key", "left").drop("ter_key")
+            .withColumn("classification_code", F.lit("CNAE_2025"))
+            .withColumn("quarantine_reason_name",
+                        F.when(F.col("territory_code").isNull(), F.lit("territory_not_in_reference"))))
+
+
+@dlt.table(comment="INE ICT survey indicators by region and activity group (CNAE-25, firms with 10 or more employees)",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_ine_eticce_ccaa_rates():
+    return dlt.read("stg_silver_eticce").where(F.col("quarantine_reason_name").isNull()) \
+        .drop("quarantine_reason_name")
+
+
+@dlt.table(comment="INE ICT survey rows whose region label is not in the correspondence table",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_ine_eticce_ccaa_rates():
+    return dlt.read("stg_silver_eticce").where(F.col("quarantine_reason_name").isNotNull())
+
+
+# ---------------- Gold ----------------
+
+def _in_scope_companies():
+    """DIRCE companies inside the Eurostat ICT survey scope, size bands of 10 or more."""
+    return (dlt.read("silver_ine_dirce_companies")
+            .where(F.col("in_ai_survey_scope_flag") & F.col("size_emp_code").isin(SIZES)))
+
+
+def _es_eu(df, keys):
+    es = df.where(F.col("geo_code") == "ES").select(*keys, "time_code", F.col("value_pct").alias("es_ai_use_pct"),
+                                                   F.col("low_reliability_flag").alias("es_low_reliability_flag"))
+    eu = df.where(F.col("geo_code") == "EU27_2020").select(*keys, "time_code",
+                                                           F.col("value_pct").alias("eu27_ai_use_pct"))
+    return es.join(eu, keys + ["time_code"], "full")
+
+
+@dlt.table(name="fct_ai_companies_by_size",
+           comment="C1: companies using AI in Spain by size band (estimate). DIRCE companies on 1 January of the "
+                   "year inside the survey scope x Eurostat share of the same year. Assumes the same share for "
+                   "every company of the band; DIRCE counts employees, Eurostat persons employed.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_companies_by_size():
+    comp = (_in_scope_companies().where(F.col("territory_code") == "00")
+            .groupBy("year_code", "size_emp_code").agg(F.sum("companies_cnt").alias("companies_in_scope_cnt")))
+    tot = comp.groupBy("year_code").agg(F.sum("companies_in_scope_cnt").alias("companies_in_scope_cnt")) \
+        .withColumn("size_emp_code", F.lit("GE10"))
+    comp = comp.unionByName(tot)
+    rates = _es_eu(dlt.read("silver_eurostat_ai_rates").where(
+        (F.col("source_name") == "eurostat_isoc_eb_ai") & (F.col("indic_is_code") == AI_ANY)
+        & (F.col("nace_r2_code") == "C10-S951_X_K")), ["size_emp_code"])
+    rates = rates.withColumnRenamed("time_code", "year_code")
+    return (comp.join(rates, ["year_code", "size_emp_code"])
+            .withColumn("ai_companies_estimate_cnt",
+                        F.round(F.col("companies_in_scope_cnt") * F.col("es_ai_use_pct") / 100).cast("long"))
+            .withColumn("estimate_flag", F.lit(True))
+            .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE) y Eurostat (isoc_eb_ai); estimación de manymetrics.ai")))
+
+
+@dlt.table(name="fct_ai_companies_by_sector",
+           comment="C2: companies of 10 or more employees using AI in Spain by Eurostat sector aggregate (estimate). "
+                   "Cells flagged low reliability by Eurostat or with fewer than 100 companies get no estimate.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_companies_by_sector():
+    comp = (_in_scope_companies().where(F.col("territory_code") == "00")
+            .groupBy("year_code", "nace_eurostat_code").agg(F.sum("companies_cnt").alias("companies_in_scope_cnt")))
+    r = dlt.read("silver_eurostat_ai_rates").where(
+        (F.col("source_name") == "eurostat_isoc_eb_ain2") & (F.col("indic_is_code") == AI_ANY))
+    names = (r.groupBy("nace_r2_code").agg(F.max("nace_r2_name").alias("nace_eurostat_name"))
+             .withColumnRenamed("nace_r2_code", "nace_eurostat_code"))
+    rates = (_es_eu(r, ["nace_r2_code"]).withColumnRenamed("nace_r2_code", "nace_eurostat_code")
+             .withColumnRenamed("time_code", "year_code"))
+    out = (comp.join(rates, ["year_code", "nace_eurostat_code"], "left")
+           .join(names, "nace_eurostat_code", "left")
+           .withColumn("non_significant_flag", F.col("companies_in_scope_cnt") < NON_SIGNIFICANT_MIN_CNT)
+           .withColumn("low_reliability_flag", F.coalesce(F.col("es_low_reliability_flag"), F.lit(False))))
+    usable = ~F.col("non_significant_flag") & ~F.col("low_reliability_flag") & F.col("es_ai_use_pct").isNotNull()
+    return (out.drop("es_low_reliability_flag")
+            .withColumn("ai_companies_estimate_cnt",
+                        F.when(usable, F.round(F.col("companies_in_scope_cnt") * F.col("es_ai_use_pct") / 100)).cast("long"))
+            .withColumn("estimate_flag", F.lit(True))
+            .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE) y Eurostat (isoc_eb_ain2); estimación de manymetrics.ai")))
+
+
+@dlt.table(name="fct_ai_companies_by_region",
+           comment="C3: companies of 10 or more employees using AI by region (estimate). DIRCE companies inside the "
+                   "survey scope x INE ICT survey share of the region (first quarter of 2026, CNAE-25). DIRCE counts "
+                   "companies on 1 January 2025; the period difference is declared. INE figures only.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_companies_by_region():
+    comp = (_in_scope_companies().groupBy("year_code", "territory_code")
+            .agg(F.sum("companies_cnt").alias("companies_in_scope_cnt"), F.max("territory_name").alias("dirce_territory_name")))
+    rate = (dlt.read("silver_ine_eticce_ccaa_rates")
+            .where((F.col("indicator_code") == "D.1") & (F.col("activity_group_name") == "Total Empresas"))
+            .select("territory_code", "territory_name", "reference_period_code", F.col("value_pct").alias("ai_use_pct")))
+    return (comp.join(rate, "territory_code")
+            .withColumnRenamed("year_code", "companies_year_code")
+            .drop("dirce_territory_name")
+            .withColumn("ai_companies_estimate_cnt",
+                        F.round(F.col("companies_in_scope_cnt") * F.col("ai_use_pct") / 100).cast("long"))
+            .withColumn("estimate_flag", F.lit(True))
+            .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE y encuesta TIC); estimación de manymetrics.ai")))
+
+
+@dlt.table(name="fct_ai_use_spain_vs_eu27",
+           comment="C9: share of enterprises using AI, Spain against the EU27 average, by size band and by sector, "
+                   "every published year. Eurostat figures only; the gap is in percentage points.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_use_spain_vs_eu27():
+    r = dlt.read("silver_eurostat_ai_rates").where(F.col("indic_is_code") == AI_ANY)
+    by_size = _es_eu(r.where((F.col("source_name") == "eurostat_isoc_eb_ai") & (F.col("nace_r2_code") == "C10-S951_X_K"))
+                     .withColumnRenamed("size_emp_code", "breakdown_code"), ["breakdown_code"]) \
+        .withColumn("breakdown_type_code", F.lit("size"))
+    by_sector = _es_eu(r.where(F.col("source_name") == "eurostat_isoc_eb_ain2")
+                       .withColumnRenamed("nace_r2_code", "breakdown_code"), ["breakdown_code"]) \
+        .withColumn("breakdown_type_code", F.lit("sector"))
+    return (by_size.unionByName(by_sector)
+            .withColumnRenamed("time_code", "year_code")
+            .withColumn("low_reliability_flag", F.coalesce(F.col("es_low_reliability_flag"), F.lit(False)))
+            .drop("es_low_reliability_flag")
+            .withColumn("gap_eu27_pct", F.round(F.col("es_ai_use_pct") - F.col("eu27_ai_use_pct"), 2))
+            .withColumn("source_citation_name", F.lit("Source: Eurostat (isoc_eb_ai, isoc_eb_ain2)")))

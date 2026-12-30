@@ -1,0 +1,21 @@
+territory_name,territory_code,source_classification_code
+Total nacional,00,INE_CCAA
+Andalucía,01,INE_CCAA
+Aragón,02,INE_CCAA
+"Asturias, Principado de",03,INE_CCAA
+"Balears, Illes",04,INE_CCAA
+Canarias,05,INE_CCAA
+Cantabria,06,INE_CCAA
+Castilla y León,07,INE_CCAA
+Castilla-La Mancha,08,INE_CCAA
+Cataluña,09,INE_CCAA
+Comunitat Valenciana,10,INE_CCAA
+Extremadura,11,INE_CCAA
+Galicia,12,INE_CCAA
+"Madrid, Comunidad de",13,INE_CCAA
+"Murcia, Región de",14,INE_CCAA
+"Navarra, Comunidad Foral de",15,INE_CCAA
+País Vasco,16,INE_CCAA
+"Rioja, La",17,INE_CCAA
+Ceuta,18,INE_CCAA
+Melilla,19,INE_CCAA
