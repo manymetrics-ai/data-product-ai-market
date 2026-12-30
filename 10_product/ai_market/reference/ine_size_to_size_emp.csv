@@ -1,0 +1,5 @@
+size_name,size_emp_code,source_classification_code
+Total,GE10,INE_ETICCE_SIZE
+De 10 a 49,10-49,INE_ETICCE_SIZE
+De 50 a 249,50-249,INE_ETICCE_SIZE
+De 250 y más,GE250,INE_ETICCE_SIZE

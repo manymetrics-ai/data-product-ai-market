@@ -31,6 +31,7 @@ def _rules(contract_file):
 EUROSTAT_RULES = _rules("eurostat_ai.odcs.yaml")
 DIRCE_RULES = _rules("ine_dirce.odcs.yaml")
 ETICCE_RULES = _rules("ine_eticce_ccaa.odcs.yaml")
+ETICCE_SIZE_RULES = _rules("ine_eticce_size.odcs.yaml")
 
 S = StringType()
 EUROSTAT_SCHEMA = StructType([StructField(c, S) for c in (
@@ -44,6 +45,9 @@ DIRCE_SCHEMA = StructType([StructField(c, S) for c in (
     + [StructField("companies_cnt", LongType()), StructField("secret_flag", BooleanType())])
 ETICCE_SCHEMA = StructType([StructField(c, S) for c in (
     "source_name", "territory_name", "indicator_code", "indicator_name", "activity_group_name",
+    "reference_period_code", "value_text")] + [StructField("value_pct", DoubleType())])
+ETICCE_SIZE_SCHEMA = StructType([StructField(c, S) for c in (
+    "source_name", "activity_group_name", "activity_level_code", "indicator_code", "indicator_name", "size_name",
     "reference_period_code", "value_text")] + [StructField("value_pct", DoubleType())])
 MANIFEST_SCHEMA = StructType([StructField(c, S) for c in (
     "source_name", "publisher", "url", "licence", "citation", "extracted_at", "sha256")]
@@ -110,6 +114,11 @@ _gate("ine_dirce_companies",
 _gate("ine_eticce_ccaa_values",
       lambda: _latest_rows(["ine_eticce_ccaa_82404"], ETICCE_SCHEMA),
       ETICCE_RULES, "INE ICT survey by region (table 82404), firms with 10 or more employees")
+
+
+_gate("ine_eticce_size_values",
+      lambda: _latest_rows(["ine_eticce_size_82382"], ETICCE_SIZE_SCHEMA),
+      ETICCE_SIZE_RULES, "INE ICT survey by activity group and size band (table 82382), national")
 
 
 # ---------- Control: the employee bands of each region and CNAE group add up to its total ----------

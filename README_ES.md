@@ -28,6 +28,7 @@ Producto independiente: su propio repositorio, su propio esquema en Databricks (
 | Eurostat `isoc_eb_ain2` | Uso de IA por actividad económica, España y UE-27 | JSON-stat | ~233 KB |
 | INE DIRCE, tabla 39372 | Empresas por comunidad, tramo de asalariados y grupo CNAE | JSON (API del INE) | ~58 MB |
 | INE encuesta TIC por comunidad, tabla 82404 | Uso de IA por comunidad y agrupación de actividad, empresas de 10 o más empleados | CSV | ~373 KB |
+| INE encuesta TIC por tamaño, tabla 82382 | Uso de IA por agrupación de actividad y tramo de tamaño, nacional | CSV | ~531 KB |
 
 El trabajo `ai_market_ingest` descarga cada fichero en el volumen landing, escribe sus filas y un manifiesto, refresca el pipeline `ai_market_bronze` (control de calidad con las reglas de los contratos de fuente: las filas que pasan van a `bronze_*` y el resto a `quarantine_*`) y borra las descargas superadas.
 

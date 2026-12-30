@@ -85,3 +85,36 @@ def test_territory_table_has_the_19_regions_and_the_national_total():
     rows = _ref("eticce_territory_to_ine.csv")
     codes = sorted(r["territory_code"] for r in rows)
     assert codes == [f"{i:02d}" for i in range(0, 20)]
+
+
+# ---------- C4: INE table by size and capped raking (approved 30/12/2026) ----------
+sys.path.append(os.path.join(ROOT, "10_product", "ai_market", "pipelines"))
+import ipf  # noqa: E402
+
+
+def test_eticce_size_levels_and_footer_skipped():
+    rows = parsers.parse("ine_px_csv_size", _read("eticce_size_small.csv"), "ine_eticce_size_82382", "2026-Q1")
+    assert [r["activity_level_code"] for r in rows] == ["total", "sector", "subgroup", "cross_cutting"]
+    assert rows[0]["value_pct"] == 48.92 and rows[0]["size_name"] == "De 50 a 249"
+    assert rows[3]["size_name"] == "De 250 y más"
+
+
+def test_capped_ipf_matches_margins_and_never_exceeds_100():
+    n = {("A", "s"): 100, ("A", "l"): 10, ("B", "s"): 200, ("B", "l"): 5}
+    row_t = {"A": 100 * 0.40 + 10 * 0.95, "B": 200 * 0.25 + 5 * 0.90}       # region targets (companies)
+    col_t = {"s": 100 * 0.40 + 200 * 0.25, "l": 10 * 0.95 + 5 * 0.90}         # size targets (companies)
+    start = {k: v * 0.5 for k, v in n.items()}
+    x, it, ok = ipf.capped_ipf(n, row_t, col_t, start)
+    assert ok
+    assert all(x[k] <= n[k] + 1e-9 for k in n)
+    assert abs(x[("A", "s")] + x[("A", "l")] - row_t["A"]) / 110 * 100 <= 0.01
+    assert abs(x[("A", "l")] + x[("B", "l")] - col_t["l"]) / 15 * 100 <= 0.02
+
+
+def test_capped_ipf_saturated_cell_stays_at_cap():
+    n = {("A", "s"): 10, ("A", "l"): 2, ("B", "s"): 10, ("B", "l"): 2}
+    row_t = {"A": 8.0, "B": 4.0}
+    col_t = {"s": 8.0, "l": 4.0}
+    start = {("A", "s"): 5.0, ("A", "l"): 2.0, ("B", "s"): 3.0, ("B", "l"): 1.0}
+    x, it, ok = ipf.capped_ipf(n, row_t, col_t, start)
+    assert x[("A", "l")] <= 2 + 1e-9 and x[("B", "l")] <= 2 + 1e-9 and ok

@@ -28,6 +28,7 @@ Independent product: its own repository, its own Databricks schema (`data_produc
 | Eurostat `isoc_eb_ain2` | AI use by economic activity, Spain and EU27 | JSON-stat | ~233 KB |
 | INE DIRCE, table 39372 | Companies by region, employee band and CNAE group | JSON (INE API) | ~58 MB |
 | INE ICT survey by region, table 82404 | AI use by region and activity group, firms with 10 or more employees | CSV | ~373 KB |
+| INE ICT survey by size, table 82382 | AI use by activity group and size band, national | CSV | ~531 KB |
 
 The job `ai_market_ingest` downloads each file into the landing Volume, writes its rows and a manifest, refreshes the pipeline `ai_market_bronze` (quality gate from the source contracts: rows that pass go to `bronze_*`, the rest to `quarantine_*`) and deletes superseded downloads.
 

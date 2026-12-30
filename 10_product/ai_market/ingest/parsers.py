@@ -132,7 +132,45 @@ def parse_ine_px_csv(text, source_name, reference_period=None):
     return rows, header
 
 
-PARSERS = {"eurostat_jsonstat", "ine_tempus_dirce", "ine_px_csv"}
+def _activity_level(label):
+    """Level of an activity group row of the ICT survey tables: rows are nested and must never be added across levels."""
+    if label.lower().startswith("total empresas"):
+        return "total"
+    if re.match(r"^4\.\s", label):
+        return "cross_cutting"          # ICT sector: overlaps the other groups
+    if re.match(r"^[0-9]+\.[0-9]+\.\s", label):
+        return "subgroup"
+    if re.match(r"^[0-9]+\.\s", label):
+        return "sector"
+    return None
+
+
+def parse_ine_px_csv_size(text, source_name, reference_period=None):
+    """National ICT survey table by activity group and size band (table 82382). Footer rows are skipped."""
+    text = text.lstrip("\ufeff")
+    reader = csv.reader(io.StringIO(text), delimiter=";")
+    next(reader)
+    rows = []
+    for rec in reader:
+        if len(rec) < 4 or not rec[1].strip():
+            continue
+        activity, indicator, size, value = (c.strip() for c in rec[:4])
+        m = INDICATOR_CODE.match(indicator)
+        rows.append({
+            "source_name": source_name,
+            "activity_group_name": activity,
+            "activity_level_code": _activity_level(activity),
+            "indicator_code": m.group(1) if m else None,
+            "indicator_name": indicator,
+            "size_name": size,
+            "reference_period_code": reference_period,
+            "value_text": value,
+            "value_pct": _number(value),
+        })
+    return rows
+
+
+PARSERS = {"eurostat_jsonstat", "ine_tempus_dirce", "ine_px_csv", "ine_px_csv_size"}
 
 
 def parse(parser, text, source_name, reference_period=None):
@@ -142,4 +180,6 @@ def parse(parser, text, source_name, reference_period=None):
         return parse_ine_dirce(text, source_name)
     if parser == "ine_px_csv":
         return parse_ine_px_csv(text, source_name, reference_period)[0]
+    if parser == "ine_px_csv_size":
+        return parse_ine_px_csv_size(text, source_name, reference_period)
     raise ValueError(f"unknown parser {parser}")

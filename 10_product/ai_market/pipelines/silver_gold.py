@@ -11,6 +11,9 @@ from pyspark.sql import Window
 from pyspark.sql import functions as F
 
 REFERENCE = spark.conf.get("reference_dir")  # noqa: F821
+# ipf.py is plain Python (tested in the CI). It is loaded into this module so that applyInPandas ships the
+# function by value to the workers, which do not see the pipeline folder on their import path.
+exec(compile(open(os.path.join(spark.conf.get("source_dir"), "ipf.py"), encoding="utf-8").read(), "ipf.py", "exec"))  # noqa: F821,S102
 LAST_NACE_R2_YEAR = "2025"       # Eurostat years after this are NACE Rev. 2.1: quarantine until mapped
 NON_SIGNIFICANT_MIN_CNT = 100    # own quality rule, not an official Eurostat threshold (decision 30/12/2026)
 AI_ANY = "E_AI_TANY"             # enterprises using at least one AI technology
@@ -209,3 +212,81 @@ def fct_ai_use_spain_vs_eu27():
             .drop("es_low_reliability_flag")
             .withColumn("gap_eu27_pct", F.round(F.col("es_ai_use_pct") - F.col("eu27_ai_use_pct"), 2))
             .withColumn("source_citation_name", F.lit("Source: Eurostat (isoc_eb_ai, isoc_eb_ain2)")))
+
+
+# ---------------- C4 (INE figures only, approved 30/12/2026) ----------------
+
+@dlt.view(comment="INE ICT survey by activity group and size band with the Eurostat size code")
+def stg_silver_eticce_size():
+    size = _ref("ine_size_to_size_emp.csv").select(norm("size_name").alias("size_key"), "size_emp_code")
+    b = dlt.read("bronze_ine_eticce_size_values").withColumn("size_key", norm("size_name"))
+    return (b.join(size, "size_key", "left").drop("size_key")
+            .withColumn("classification_code", F.lit("CNAE_2025"))
+            .withColumn("quarantine_reason_name",
+                        F.when(F.col("size_emp_code").isNull(), F.lit("size_not_in_reference"))))
+
+
+@dlt.table(comment="INE ICT survey indicators by activity group and size band (national, CNAE-25). Activity rows are "
+                   "nested: never add rows of different activity_level_code; the ICT sector overlaps the others.",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_ine_eticce_size_rates():
+    return dlt.read("stg_silver_eticce_size").where(F.col("quarantine_reason_name").isNull()) \
+        .drop("quarantine_reason_name")
+
+
+@dlt.table(comment="INE ICT survey rows by size whose size label is not in the correspondence table",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_ine_eticce_size_rates():
+    return dlt.read("stg_silver_eticce_size").where(F.col("quarantine_reason_name").isNotNull())
+
+
+C4_SCHEMA = ("territory_code string, size_emp_code string, companies_in_scope_cnt long, region_ai_use_pct double, "
+             "size_ai_use_pct double, national_ai_use_pct double, start_ai_use_pct double, ai_use_pct double, "
+             "ai_companies_estimate_cnt long, ipf_iterations_cnt long, ipf_converged_flag boolean")
+
+
+def _rake(pdf):
+    import pandas as pd
+    n = {(r.territory_code, r.size_emp_code): float(r.companies_in_scope_cnt or 0) for r in pdf.itertuples()}
+    start = {(r.territory_code, r.size_emp_code): n[(r.territory_code, r.size_emp_code)] * r.size_ai_use_pct
+             * r.region_ai_use_pct / r.national_ai_use_pct / 100 for r in pdf.itertuples()}
+    reg = pdf.groupby("territory_code").agg(cnt=("companies_in_scope_cnt", "sum"), pct=("region_ai_use_pct", "first"))
+    siz = pdf.groupby("size_emp_code").agg(cnt=("companies_in_scope_cnt", "sum"), pct=("size_ai_use_pct", "first"))
+    row_t = {i: r.cnt * r.pct / 100 for i, r in reg.iterrows()}
+    col_t = {j: r.cnt * r.pct / 100 for j, r in siz.iterrows()}
+    x, it, ok = capped_ipf(n, row_t, col_t, start)  # noqa: F821 (loaded from ipf.py above)
+    out = pdf.copy()
+    out["start_ai_use_pct"] = [min(100.0, start[(t, s)] / n[(t, s)] * 100) if n[(t, s)] else None
+                               for t, s in zip(out.territory_code, out.size_emp_code)]
+    out["ai_use_pct"] = [round(x[(t, s)] / n[(t, s)] * 100, 2) if n[(t, s)] else None
+                         for t, s in zip(out.territory_code, out.size_emp_code)]
+    out["ai_companies_estimate_cnt"] = [int(round(x[(t, s)])) for t, s in zip(out.territory_code, out.size_emp_code)]
+    out["ipf_iterations_cnt"] = it
+    out["ipf_converged_flag"] = ok
+    return out[[c.split()[0] for c in C4_SCHEMA.split(", ")]].astype({"companies_in_scope_cnt": "int64"})
+
+
+@dlt.table(name="fct_ai_companies_by_region_size",
+           comment="C4: companies using AI by region and size band (estimate, INE figures only). Start: national % of "
+                   "the size band x % of the region / national %. Then capped raking so that each region matches its "
+                   "published % and each size band the national %, no cell above 100 %. INE percentages are over "
+                   "companies with Internet access (about 2 % fewer than in the DIRCE): declared assumption.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_companies_by_region_size():
+    comp = (_in_scope_companies().where(F.col("territory_code") != "00")
+            .groupBy("territory_code", "size_emp_code").agg(F.sum("companies_cnt").alias("companies_in_scope_cnt")))
+    ccaa = (dlt.read("silver_ine_eticce_ccaa_rates")
+            .where((F.col("indicator_code") == "D.1") & (F.col("activity_group_name") == "Total Empresas")))
+    region = ccaa.where(F.col("territory_code") != "00").select("territory_code", F.col("value_pct").alias("region_ai_use_pct"))
+    national = ccaa.where(F.col("territory_code") == "00").select(F.col("value_pct").alias("national_ai_use_pct"))
+    size = (dlt.read("silver_ine_eticce_size_rates")
+            .where((F.col("indicator_code") == "D.1") & (F.col("activity_level_code") == "total")
+                   & F.col("size_emp_code").isin(SIZES))
+            .select("size_emp_code", F.col("value_pct").alias("size_ai_use_pct")))
+    cells = comp.join(region, "territory_code").join(size, "size_emp_code").crossJoin(national)
+    raked = cells.groupBy(F.lit(1).alias("_all")).applyInPandas(lambda pdf: _rake(pdf.drop(columns=["_all"], errors="ignore")), C4_SCHEMA)
+    names = (dlt.read("silver_ine_eticce_ccaa_rates").select("territory_code", "territory_name", "reference_period_code")
+             .distinct())
+    return (raked.join(names, "territory_code", "left")
+            .withColumn("estimate_flag", F.lit(True))
+            .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE y encuesta TIC, tablas 82404 y 82382); estimación de manymetrics.ai")))

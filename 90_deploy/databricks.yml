@@ -97,3 +97,4 @@ resources:
         landing_path: /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
         contracts_dir: ${workspace.file_path}/10_product/ai_market/contracts
         reference_dir: ${workspace.file_path}/10_product/ai_market/reference
+        source_dir: ${workspace.file_path}/10_product/ai_market/pipelines

@@ -46,3 +46,16 @@ sources:
     licence: CC BY 4.0
     citation: "Fuente: INE"
     enabled: true
+  - source_name: ine_eticce_size_82382
+    publisher: INE
+    role: ai_use_by_size_ine
+    # PC-Axis table 82382 as CSV (~531 KB, 2,357 lines): activity group x indicator x size band, national.
+    # 19 nested activity rows (total, 3 sectors, 14 subgroups, ICT sector) plus a footer line that is skipped.
+    # Used only for C4, so that C4 is built with INE figures only (decision 30/12/2026). Updated once a year.
+    url: https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/82382.csv
+    format: csv
+    parser: ine_px_csv_size
+    reference_period: 2026-Q1
+    licence: CC BY 4.0
+    citation: "Fuente: INE"
+    enabled: true
