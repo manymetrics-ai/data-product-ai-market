@@ -1,0 +1,184 @@
+"""Builds the Gold output contract (ODCS v3.2.0) and the product card (ODPS v1.1.0) of AI Market (MAN-67).
+Run from the repository root:  python 10_product/ai_market/contracts/build_output.py
+The CI validates both files against the schemas pinned from manymetrics-standards."""
+import os
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+S, L, D, B = "string", "long", "double", "boolean"
+COMMON_EST = [
+    ("estimate_flag", B, "Always true: the count is an estimate, not an official statistic"),
+    ("source_citation_name", S, "Citation to show next to every figure"),
+]
+TABLES = [
+    ("fct_ai_companies_by_size", "Companies using AI in Spain by size band (C1)",
+     "DIRCE companies on 1 January inside the Eurostat ICT survey scope x Eurostat share of the same year. The GE10 row is "
+     "the sum of the bands; es_ai_use_pct keeps the published Eurostat %, es_ai_use_implied_pct the % with the DIRCE structure.",
+     "One row per year and size band (10-49, 50-249, GE250) plus one total row (GE10)",
+     [("year_code", S, "Reference year (DIRCE on 1 January, Eurostat survey of the same year)", True),
+      ("size_emp_code", S, "Eurostat size band: 10-49, 50-249, GE250 or GE10 (total)", True),
+      ("row_type_code", S, "band or total", True),
+      ("companies_in_scope_cnt", L, "DIRCE companies inside the survey scope (C to N without K, plus 95.1)", True),
+      ("es_ai_use_pct", D, "Spain, % of enterprises using any AI technology (Eurostat, published)", False),
+      ("eu27_ai_use_pct", D, "EU27, % of enterprises using any AI technology (Eurostat, published)", False),
+      ("es_low_reliability_flag", B, "Eurostat flags the Spanish cell as low reliability", False),
+      ("ai_companies_estimate_cnt", L, "Estimated companies using AI", False),
+      ("es_ai_use_implied_pct", D, "% that results from the estimate with the DIRCE size structure", False)] ,
+     [("total_is_sum_of_bands", "The total row equals the sum of the bands",
+       "SELECT year_code FROM fct_ai_companies_by_size GROUP BY year_code HAVING sum(CASE WHEN row_type_code = 'band' THEN ai_companies_estimate_cnt END) <> sum(CASE WHEN row_type_code = 'total' THEN ai_companies_estimate_cnt END)")]),
+    ("fct_ai_companies_by_sector", "Companies of 10 or more employees using AI in Spain by sector (C2)",
+     "DIRCE companies inside the survey scope x Eurostat share by NACE aggregate. No estimate for cells flagged low reliability "
+     "by Eurostat or with fewer than 100 companies (own rule).",
+     "One row per year and Eurostat NACE aggregate",
+     [("year_code", S, "Reference year", True),
+      ("nace_eurostat_code", S, "Eurostat NACE Rev. 2 aggregate (C10-C12, J62_J63...)", True),
+      ("nace_eurostat_name", S, "Aggregate label (Eurostat, English)", False),
+      ("companies_in_scope_cnt", L, "DIRCE companies of 10 or more employees in the aggregate", True),
+      ("es_ai_use_pct", D, "Spain, % using AI (Eurostat, published)", False),
+      ("eu27_ai_use_pct", D, "EU27, % using AI (Eurostat, published)", False),
+      ("low_reliability_flag", B, "Eurostat flags the Spanish cell as low reliability", True),
+      ("non_significant_flag", B, "Fewer than 100 companies: kept, but out of rankings and crossings", True),
+      ("ai_companies_estimate_cnt", L, "Estimated companies using AI; empty when flagged", False)],
+     [("flagged_cells_have_no_estimate", "Flagged cells carry no estimate",
+       "SELECT * FROM fct_ai_companies_by_sector WHERE (low_reliability_flag OR non_significant_flag) AND ai_companies_estimate_cnt IS NOT NULL")]),
+    ("fct_ai_companies_by_region", "Companies of 10 or more employees using AI by region (C3)",
+     "DIRCE companies inside the survey scope x INE ICT survey share of the region (CNAE-25). INE figures only. The national "
+     "row (00) is the sum of the regions; ai_use_pct keeps the published INE %, ai_use_implied_pct the resulting %. INE % are "
+     "over companies with Internet access (about 2 % fewer than in the DIRCE).",
+     "One row per region plus one national row (00)",
+     [("territory_code", S, "INE region code (01 to 19) or 00 for Spain", True),
+      ("territory_name", S, "Region label as published by INE", False),
+      ("row_type_code", S, "region or total", True),
+      ("companies_year_code", S, "Year of the DIRCE count (companies on 1 January)", True),
+      ("reference_period_code", S, "Period of the INE share (2026-Q1)", True),
+      ("companies_in_scope_cnt", L, "DIRCE companies of 10 or more employees inside the scope", True),
+      ("ai_use_pct", D, "% using AI (INE, published)", False),
+      ("ai_companies_estimate_cnt", L, "Estimated companies using AI", False),
+      ("ai_use_implied_pct", D, "% that results from the estimate", False)],
+     [("national_is_sum_of_regions", "The national row equals the sum of the regions",
+       "SELECT 1 FROM fct_ai_companies_by_region HAVING sum(CASE WHEN row_type_code = 'region' THEN ai_companies_estimate_cnt END) <> sum(CASE WHEN row_type_code = 'total' THEN ai_companies_estimate_cnt END)")]),
+    ("fct_ai_companies_by_region_size", "Companies using AI by region and size band (C4)",
+     "INE figures only. Start: national % of the size band x % of the region / national %. Then capped raking: each region "
+     "matches its published %, size bands follow the national % rescaled to the regional total, no cell above 100 %.",
+     "One row per region and size band",
+     [("territory_code", S, "INE region code (01 to 19)", True),
+      ("territory_name", S, "Region label as published by INE", False),
+      ("reference_period_code", S, "Period of the INE shares (2026-Q1)", True),
+      ("size_emp_code", S, "10-49, 50-249 or GE250", True),
+      ("companies_in_scope_cnt", L, "DIRCE companies inside the scope", True),
+      ("region_ai_use_pct", D, "% of the region (INE, published)", False),
+      ("size_ai_use_pct", D, "National % of the size band (INE, published)", False),
+      ("national_ai_use_pct", D, "National % (INE, published)", False),
+      ("start_ai_use_pct", D, "Starting % before raking", False),
+      ("ai_use_pct", D, "Estimated % after raking", False),
+      ("ai_companies_estimate_cnt", L, "Estimated companies using AI", False),
+      ("ipf_iterations_cnt", L, "Raking rounds", False),
+      ("ipf_converged_flag", B, "Raking reached the tolerance of 0.01 points", True),
+      ("non_significant_flag", B, "Fewer than 100 companies: kept, but out of rankings and crossings", True)],
+     [("raking_converged", "The raking converged", "SELECT * FROM fct_ai_companies_by_region_size WHERE NOT ipf_converged_flag"),
+      ("no_cell_above_100", "No cell above 100 %", "SELECT * FROM fct_ai_companies_by_region_size WHERE ai_use_pct > 100")]),
+    ("fct_ai_use_spain_vs_eu27", "Spain against the EU27 in AI use (C9)",
+     "Eurostat published figures only, every published year, by size band and by sector. Gap in percentage points. Never "
+     "uses the % implied by the DIRCE structure in C1.",
+     "One row per breakdown, code and year",
+     [("breakdown_type_code", S, "size or sector", True),
+      ("breakdown_code", S, "Size band or NACE aggregate", True),
+      ("year_code", S, "Reference year", True),
+      ("es_ai_use_pct", D, "Spain, %", False),
+      ("eu27_ai_use_pct", D, "EU27, %", False),
+      ("gap_eu27_pct", D, "Spain minus EU27, percentage points", False),
+      ("low_reliability_flag", B, "Eurostat flags the Spanish cell as low reliability", True)],
+     []),
+]
+
+
+def prop(n, t, d, req):
+    lt = {"long": "integer", "double": "number", "boolean": "boolean", "string": "string"}[t]
+    p = {"name": n, "logicalType": lt, "physicalType": t, "description": d}
+    if req:
+        p["required"] = True
+    return p
+
+
+schema = []
+for name, business, desc, gran, cols, rules in TABLES:
+    extra = [] if name == "fct_ai_use_spain_vs_eu27" else COMMON_EST
+    obj = {"name": name, "physicalName": name, "physicalType": "table", "businessName": business,
+           "description": desc, "dataGranularityDescription": gran,
+           "properties": [prop(*c) for c in cols] + [prop(n, t, d, False) for n, t, d in extra]
+           + ([prop("source_citation_name", S, "Citation to show next to every figure", False)] if not extra else [])}
+    if rules:
+        obj["quality"] = [{"name": r, "description": d, "type": "sql", "dimension": "consistency", "severity": "error",
+                           "businessImpact": "operational", "query": q, "mustBe": 0} for r, d, q in rules]
+    schema.append(obj)
+
+contract = {
+    "apiVersion": "v3.2.0", "kind": "DataContract", "id": "ai_market_output_gold", "name": "AI Market, Gold",
+    "version": "1.0.0", "status": "active", "domain": "ai_adoption",
+    "description": {
+        "purpose": "Estimates of companies using AI in Spain by size band, sector and region, and Spain against the EU27.",
+        "usage": "Output contract of the Gold layer. Consumed by the Genie agent, the dashboard and the AgentOps pilot.",
+        "limitations": "Estimates built from public aggregated statistics (INE DIRCE, INE ICT survey, Eurostat). INE and "
+                       "Eurostat figures are never combined in one figure. Cells with fewer than 100 companies or low "
+                       "reliability are flagged. Not an official statistic."},
+    "tags": ["ai_market", "gold", "estimate"],
+    "servers": [{"server": "dev", "type": "databricks", "host": "https://dbc-603e49c2-97a5.cloud.databricks.com",
+                 "catalog": "workspace", "schema": "data_product_ai_market"}],
+    "schema": schema,
+    "team": {"name": "manymetrics.ai", "members": [{"username": "manymetrics.ai", "role": "owner"}]},
+    "support": [{"channel": "issues", "url": "https://github.com/manymetrics-ai/data-product-ai-market/issues"}],
+    "customProperties": [{"property": "layer", "value": "gold"}],
+}
+
+dims = [
+    ("d1_business_value", "met", "Ten crossings approved by the owner (C1 to C10); C1, C2, C3, C4 and C9 built"),
+    ("d2_ownership", "met", "Single owner manymetrics.ai in the card and every contract"),
+    ("d3_data_architecture", "met", "Landing, Bronze with quarantine, Silver with correspondence checks, Gold; housekeeping keeps three good runs per source"),
+    ("d4_data_quality", "met", "Source contract rules before Bronze; label check against correspondence tables; band-sum control; additive totals; non-significant and low-reliability flags"),
+    ("d5_data_ai_governance", "partial", "Genie agent and AgentOps pilot pending (MAN-63)"),
+    ("d6_metadata_semantics", "partial", "Shared glossary pinned; product terms pending"),
+    ("d7_contracts_interoperability", "met", "ODCS v3.2.0 contracts for five sources and the Gold output, validated in CI; classification version in every correspondence table"),
+    ("d8_security_privacy", "met", "Public aggregated data only, no personal data; HubSpot crossing (C10) kept private"),
+    ("d9_operations_performance", "met", "Serverless job of three tasks, about 5 minutes; monthly schedule for annual sources"),
+    ("ar_ai_readiness", "partial", "Gold facts ready; metric views and Genie verified questions pending"),
+]
+card = {
+    "apiVersion": "v1.1.0", "kind": "DataProduct", "id": "ai_market", "name": "ai_market", "version": "1.0.0",
+    "status": "active", "domain": "ai_adoption", "type": "aggregate",
+    "description": {
+        "purpose": "How many companies use AI in Spain by size band, sector and region, and how far Spain is from the EU27.",
+        "usage": "Query the Gold facts or the Genie agent. Name the source and period next to every figure and say that counts are estimates.",
+        "limitations": contract["description"]["limitations"]},
+    "tags": ["ai_market", "ai_adoption", "public_data"],
+    "context": {
+        "instructions": "Use fct_ai_companies_by_size and fct_ai_companies_by_sector for Spain (Eurostat 2025), "
+                        "fct_ai_companies_by_region and fct_ai_companies_by_region_size for regions (INE, first quarter of "
+                        "2026) and fct_ai_use_spain_vs_eu27 for the EU comparison. Never compare figures of the two periods.",
+        "verifiedStatements": [
+            {"question": "How many companies of 10 or more employees use AI in Spain (2025)?",
+             "answer": "About 26,365 of 131,809 inside the survey scope (estimate; Eurostat publishes 20.27 %)."},
+            {"question": "Which region has the highest share of companies using AI?",
+             "answer": "Cataluña, 40.49 % (INE, first quarter of 2026), about 10,235 companies; Madrid 40.07 %."},
+            {"question": "How does Spain compare with the EU27 in 2025?",
+             "answer": "20.27 % against 19.95 % for companies of 10 or more employees (+0.32 points, Eurostat)."}],
+        "constraints": [
+            {"constraint": "Never combine INE and Eurostat figures in one figure."},
+            {"constraint": "Do not rank cells flagged non-significant or low reliability."},
+            {"constraint": "Say that company counts are estimates, not official statistics."}]},
+    "inputPorts": [{"name": n, "version": "1.0.0", "contractId": c} for n, c in [
+        ("eurostat_ai", "ai_market_source_eurostat_ai"), ("ine_dirce", "ai_market_source_ine_dirce"),
+        ("ine_eticce_ccaa", "ai_market_source_ine_eticce_ccaa"), ("ine_eticce_size", "ai_market_source_ine_eticce_size")]],
+    "outputPorts": [{"name": "gold", "description": "Gold facts C1, C2, C3, C4 and C9", "type": "tables",
+                     "version": "1.0.0", "contractId": "ai_market_output_gold"}],
+    "team": {"name": "manymetrics.ai"},
+    "support": contract["support"],
+    "customProperties": [{"property": p, "value": {"status": s, "evidence": e}} for p, s, e in dims],
+}
+
+with open(os.path.join(HERE, "output_gold.odcs.yaml"), "w", encoding="utf-8") as f:
+    f.write("# Data contract (ODCS v3.2.0) of the Gold layer (MAN-67). Generated by contracts/build_output.py.\n")
+    yaml.safe_dump(contract, f, sort_keys=False, allow_unicode=True, width=120)
+with open(os.path.join(os.path.dirname(HERE), "odps.yaml"), "w", encoding="utf-8") as f:
+    f.write("# Product card in Open Data Product Standard (ODPS) v1.1.0 format (MAN-67). Generated by contracts/build_output.py.\n")
+    yaml.safe_dump(card, f, sort_keys=False, allow_unicode=True, width=120)
+print("ok")
