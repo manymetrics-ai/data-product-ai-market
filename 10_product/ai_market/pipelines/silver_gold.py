@@ -130,21 +130,29 @@ def _es_eu(df, keys):
 @dlt.table(name="fct_ai_companies_by_size",
            comment="C1: companies using AI in Spain by size band (estimate). DIRCE companies on 1 January of the "
                    "year inside the survey scope x Eurostat share of the same year. Assumes the same share for "
-                   "every company of the band; DIRCE counts employees, Eurostat persons employed.",
+                   "every company of the band; DIRCE counts employees, Eurostat persons employed. The GE10 row is the "
+                   "sum of the bands (tables always add up): es_ai_use_pct keeps the published Eurostat %, and "
+                   "es_ai_use_implied_pct the % that results with the DIRCE size structure (decision 30/12/2026).",
            table_properties={"product": "ai_market", "layer": "gold"})
 def fct_ai_companies_by_size():
     comp = (_in_scope_companies().where(F.col("territory_code") == "00")
             .groupBy("year_code", "size_emp_code").agg(F.sum("companies_cnt").alias("companies_in_scope_cnt")))
-    tot = comp.groupBy("year_code").agg(F.sum("companies_in_scope_cnt").alias("companies_in_scope_cnt")) \
-        .withColumn("size_emp_code", F.lit("GE10"))
-    comp = comp.unionByName(tot)
     rates = _es_eu(dlt.read("silver_eurostat_ai_rates").where(
         (F.col("source_name") == "eurostat_isoc_eb_ai") & (F.col("indic_is_code") == AI_ANY)
-        & (F.col("nace_r2_code") == "C10-S951_X_K")), ["size_emp_code"])
-    rates = rates.withColumnRenamed("time_code", "year_code")
-    return (comp.join(rates, ["year_code", "size_emp_code"])
-            .withColumn("ai_companies_estimate_cnt",
-                        F.round(F.col("companies_in_scope_cnt") * F.col("es_ai_use_pct") / 100).cast("long"))
+        & (F.col("nace_r2_code") == "C10-S951_X_K")), ["size_emp_code"]).withColumnRenamed("time_code", "year_code")
+    bands = (comp.join(rates, ["year_code", "size_emp_code"])
+             .withColumn("ai_companies_estimate_cnt",
+                         F.round(F.col("companies_in_scope_cnt") * F.col("es_ai_use_pct") / 100).cast("long"))
+             .withColumn("row_type_code", F.lit("band")))
+    total = (bands.groupBy("year_code")
+             .agg(F.sum("companies_in_scope_cnt").alias("companies_in_scope_cnt"),
+                  F.sum("ai_companies_estimate_cnt").alias("ai_companies_estimate_cnt"))
+             .withColumn("size_emp_code", F.lit("GE10"))
+             .join(rates, ["year_code", "size_emp_code"], "left")
+             .withColumn("row_type_code", F.lit("total")))
+    return (bands.unionByName(total)
+            .withColumn("es_ai_use_implied_pct",
+                        F.round(F.col("ai_companies_estimate_cnt") / F.col("companies_in_scope_cnt") * 100, 2))
             .withColumn("estimate_flag", F.lit(True))
             .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE) y Eurostat (isoc_eb_ai); estimación de manymetrics.ai")))
 
@@ -177,26 +185,39 @@ def fct_ai_companies_by_sector():
 @dlt.table(name="fct_ai_companies_by_region",
            comment="C3: companies of 10 or more employees using AI by region (estimate). DIRCE companies inside the "
                    "survey scope x INE ICT survey share of the region (first quarter of 2026, CNAE-25). DIRCE counts "
-                   "companies on 1 January 2025; the period difference is declared. INE figures only.",
+                   "companies on 1 January 2025; the period difference is declared. INE figures only. The national "
+                   "row (00) is the sum of the regions; ai_use_pct keeps the published INE % and ai_use_implied_pct "
+                   "the % that results from the regions (decision 30/12/2026). INE % are over companies with "
+                   "Internet access (about 2 % fewer than in the DIRCE): declared assumption.",
            table_properties={"product": "ai_market", "layer": "gold"})
 def fct_ai_companies_by_region():
     comp = (_in_scope_companies().groupBy("year_code", "territory_code")
-            .agg(F.sum("companies_cnt").alias("companies_in_scope_cnt"), F.max("territory_name").alias("dirce_territory_name")))
+            .agg(F.sum("companies_cnt").alias("companies_in_scope_cnt")))
     rate = (dlt.read("silver_ine_eticce_ccaa_rates")
             .where((F.col("indicator_code") == "D.1") & (F.col("activity_group_name") == "Total Empresas"))
             .select("territory_code", "territory_name", "reference_period_code", F.col("value_pct").alias("ai_use_pct")))
-    return (comp.join(rate, "territory_code")
+    regions = (comp.where(F.col("territory_code") != "00").join(rate, "territory_code")
+               .withColumn("ai_companies_estimate_cnt",
+                           F.round(F.col("companies_in_scope_cnt") * F.col("ai_use_pct") / 100).cast("long"))
+               .withColumn("row_type_code", F.lit("region")))
+    national = (regions.groupBy("year_code")
+                .agg(F.sum("companies_in_scope_cnt").alias("companies_in_scope_cnt"),
+                     F.sum("ai_companies_estimate_cnt").alias("ai_companies_estimate_cnt"))
+                .withColumn("territory_code", F.lit("00"))
+                .join(rate, "territory_code", "left")
+                .withColumn("row_type_code", F.lit("total")))
+    return (regions.unionByName(national)
             .withColumnRenamed("year_code", "companies_year_code")
-            .drop("dirce_territory_name")
-            .withColumn("ai_companies_estimate_cnt",
-                        F.round(F.col("companies_in_scope_cnt") * F.col("ai_use_pct") / 100).cast("long"))
+            .withColumn("ai_use_implied_pct",
+                        F.round(F.col("ai_companies_estimate_cnt") / F.col("companies_in_scope_cnt") * 100, 2))
             .withColumn("estimate_flag", F.lit(True))
             .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE y encuesta TIC); estimación de manymetrics.ai")))
 
 
 @dlt.table(name="fct_ai_use_spain_vs_eu27",
            comment="C9: share of enterprises using AI, Spain against the EU27 average, by size band and by sector, "
-                   "every published year. Eurostat figures only; the gap is in percentage points.",
+                   "every published year. Eurostat published figures only (never the % implied by the DIRCE structure "
+                   "in C1); the gap is in percentage points.",
            table_properties={"product": "ai_market", "layer": "gold"})
 def fct_ai_use_spain_vs_eu27():
     r = dlt.read("silver_eurostat_ai_rates").where(F.col("indic_is_code") == AI_ANY)
