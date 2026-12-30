@@ -32,6 +32,7 @@ def norm(col):
 # ---------------- Silver ----------------
 
 @dlt.view(comment="DIRCE rows at division level (and group 95.1) with the correspondence tables and the label check")
+@dlt.expect("labels_and_codes_match_reference", "quarantine_reason_name IS NULL")
 def stg_silver_ine_dirce():
     b = (dlt.read("bronze_ine_dirce_companies")
          .where(F.col("cnae_ine_code").rlike("^..X$") | (F.col("cnae_ine_code") == "JFB")))
@@ -47,7 +48,6 @@ def stg_silver_ine_dirce():
 
 @dlt.table(comment="DIRCE companies by territory, CNAE 2009 division, Eurostat aggregate and size band (Total band excluded)",
            table_properties={"product": "ai_market", "layer": "silver"})
-@dlt.expect("labels_and_codes_match_reference", "quarantine_reason_name IS NULL")
 def silver_ine_dirce_companies():
     return (dlt.read("stg_silver_ine_dirce").where(F.col("quarantine_reason_name").isNull())
             .where(F.col("size_emp_code") != "")
