@@ -1,0 +1,24 @@
+# data-product-ai-market
+
+Producto de datos sobre el uso de la IA en las empresas españolas por tamaño, sector y comunidad autónoma, construido con datos abiertos: Eurostat (uso de las TIC en las empresas), el Directorio Central de Empresas del INE (DIRCE) y la encuesta TIC del INE. [English version](README.md).
+
+## Qué responde
+
+- Cuántas empresas usan IA por tramo de tamaño (de 10 a 49, de 50 a 249, y 250 o más empleados).
+- Qué sectores usan más y menos la IA.
+- Cómo está cada comunidad frente al total de España.
+- A qué distancia está España de la media de la UE, por tamaño y por sector.
+
+## Cómo se construye
+
+Producto independiente: su propio repositorio, su propio esquema en Databricks (`data_product_ai_market`) y sus propios permisos. Las reglas comunes (nombres, glosario, códigos de referencia, esquemas de contratos) vienen de [manymetrics-standards](https://github.com/manymetrics-ai/manymetrics-standards), en la versión v1.0.0 fijada en `standards.lock.yaml`; la CI comprueba que las copias locales coinciden.
+
+| Carpeta | Contenido |
+|---|---|
+| `00_policies/`, `01_glossary/` | Copias de la versión fijada de manymetrics-standards |
+| `10_product/ai_market/` | Fuentes, contratos, pipelines y controles |
+| `90_deploy/` | Bundle de Databricks |
+
+Este repositorio contiene el código de carga de los datos abiertos y la metodología. Las estimaciones que salen de cruzar tablas se marcan como estimaciones y dicen qué suponen. Las cifras de Eurostat se usan para comparar con la UE y las del INE para la foto más reciente de España; nunca se combinan en una misma cifra.
+
+Estado: en construcción. Prototipo con estadísticas públicas agregadas; no es una estadística oficial.

@@ -1,0 +1,27 @@
+# Declarative Automation Bundle of data-product-ai-market.
+# Deploy from this folder:  databricks bundle deploy -t dev
+# Resources (jobs, pipelines, dashboard) are added story by story.
+bundle:
+  name: data_product_ai_market
+
+sync:
+  paths:
+    - ../10_product
+
+variables:
+  catalog:
+    description: Unity Catalog catalog of the target
+  schema:
+    description: Schema of this product only (no shared schemas)
+  landing_volume:
+    description: Landing Volume (files as downloaded, before Bronze)
+
+targets:
+  dev:
+    # No "mode: development": it adds the "[dev user]" prefix to every resource name,
+    # which the owner does not want (decision 28/12/2026).
+    default: true
+    variables:
+      catalog: workspace
+      schema: data_product_ai_market
+      landing_volume: landing
