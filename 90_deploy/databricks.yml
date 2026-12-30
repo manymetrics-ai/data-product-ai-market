@@ -80,6 +80,28 @@ resources:
         timezone_id: Europe/Madrid
         pause_status: PAUSED                       # switched on after the first manual run
 
+    ai_market_explore_placsp:
+      name: ai_market_explore_placsp
+      description: One-off exploration of PLACSP (step 4). Writes a sample of AI-related tenders to the landing Volume for the owner to review; not part of the product.
+      tasks:
+        - task_key: explore_placsp
+          environment_key: default
+          spark_python_task:
+            python_file: ../10_product/ai_market/explore/explore_placsp.py
+            parameters:
+              - --landing
+              - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+              - --code-dir
+              - ${workspace.file_path}/10_product/ai_market/explore
+              - --year
+              - "2026"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies:
+              - requests
+
   pipelines:
     ai_market_bronze:
       name: ai_market_bronze

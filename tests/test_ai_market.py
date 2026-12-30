@@ -118,3 +118,31 @@ def test_capped_ipf_saturated_cell_stays_at_cap():
     start = {("A", "s"): 5.0, ("A", "l"): 2.0, ("B", "s"): 3.0, ("B", "l"): 1.0}
     x, it, ok = ipf.capped_ipf(n, row_t, col_t, start)
     assert x[("A", "l")] <= 2 + 1e-9 and x[("B", "l")] <= 2 + 1e-9 and ok
+
+
+# ---------- PLACSP exploration (approved 30/12/2026) ----------
+sys.path.append(os.path.join(ROOT, "10_product", "ai_market", "explore"))
+import placsp  # noqa: E402
+
+
+def test_placsp_keywords_capitals_and_boundaries():
+    assert placsp.matched_terms("Servicio de asistente basado en IA (LLM)") == ["IA", "LLM"]
+    assert placsp.matched_terms("REPARACIÓN DE LA VIA PÚBLICA Y DEL DÍA") == []
+    assert placsp.matched_terms("Plataforma de Inteligencia Artificial generativa") == ["inteligencia artificial generativa"]
+    assert placsp.matched_terms("la ia del proyecto") == []          # lower-case "ia" is not matched
+
+
+def test_placsp_entry_winners_keep_only_legal_persons():
+    with open(os.path.join(FIX, "placsp_small.atom"), "rb") as f:
+        entries = list(placsp.scan_atom(f.read()))
+    ai = [e for e in entries if e["matched_terms"]]
+    assert len(entries) == 2 and len(ai) == 1
+    e = ai[0]
+    assert e["it_services_cpv_flag"] and e["status_code"] == "ADJ" and e["budget_amt"] == "100000"
+    company, person = e["winners"]
+    assert company["entity_type_code"] == "company" and company["nif_code"] == "B12345678"
+    assert company["winner_name"] == "EJEMPLO DATOS SL" and company["awarded_amt"] == "90000"
+    assert person["entity_type_code"] == "natural_person" and person["nif_code"] is None and person["winner_name"] is None
+    assert not entries[1]["matched_terms"] and entries[1]["it_services_cpv_flag"]   # CPV 72 alone is not enough
+    assert placsp.entity_type("G12345678")[0] == "association_foundation"
+    assert placsp.entity_type("E12345678")[0] == "other_entity"

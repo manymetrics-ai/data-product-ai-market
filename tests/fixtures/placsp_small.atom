@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cac-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonAggregateComponents-2" xmlns:cbc-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonBasicComponents-2" xmlns:cac="urn:dgpe:names:draft:codice:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:dgpe:names:draft:codice:schema:xsd:CommonBasicComponents-2">
+<entry><id>https://x/1</id><title>Servicio de asistente virtual basado en IA (LLM) para atención ciudadana</title><summary>Id licitación: 1/2026</summary>
+<cac-place-ext:ContractFolderStatus><cbc:ContractFolderID>1/2026</cbc:ContractFolderID><cbc-place-ext:ContractFolderStatusCode>ADJ</cbc-place-ext:ContractFolderStatusCode>
+<cac-place-ext:LocatedContractingParty><cac:Party><cac:PartyName><cbc:Name>Ayuntamiento de Ejemplo</cbc:Name></cac:PartyName></cac:Party></cac-place-ext:LocatedContractingParty>
+<cac:ProcurementProject><cac:BudgetAmount><cbc:TaxExclusiveAmount>100000</cbc:TaxExclusiveAmount></cac:BudgetAmount><cac:RequiredCommodityClassification><cbc:ItemClassificationCode>72212000</cbc:ItemClassificationCode></cac:RequiredCommodityClassification><cac:RealizedLocation><cbc:CountrySubentityCode>ES300</cbc:CountrySubentityCode></cac:RealizedLocation></cac:ProcurementProject>
+<cac:TenderResult><cbc:ResultCode>8</cbc:ResultCode><cac:WinningParty><cac:PartyIdentification><cbc:ID>B12345678</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>EJEMPLO DATOS SL</cbc:Name></cac:PartyName></cac:WinningParty><cac:AwardedTenderedProject><cbc:ProcurementProjectLotID>1</cbc:ProcurementProjectLotID><cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount>90000</cbc:TaxExclusiveAmount></cac:LegalMonetaryTotal></cac:AwardedTenderedProject></cac:TenderResult>
+<cac:TenderResult><cbc:ResultCode>8</cbc:ResultCode><cac:WinningParty><cac:PartyIdentification><cbc:ID>12345678Z</cbc:ID></cac:PartyIdentification><cac:PartyName><cbc:Name>JUAN EJEMPLO</cbc:Name></cac:PartyName></cac:WinningParty></cac:TenderResult>
+</cac-place-ext:ContractFolderStatus></entry>
+<entry><id>https://x/2</id><title>REPARACIÓN DE LA VIA PÚBLICA Y DEL DÍA DE MERCADO</title><summary>Mantenimiento web</summary>
+<cac-place-ext:ContractFolderStatus><cbc-place-ext:ContractFolderStatusCode>PUB</cbc-place-ext:ContractFolderStatusCode>
+<cac:ProcurementProject><cac:RequiredCommodityClassification><cbc:ItemClassificationCode>72400000</cbc:ItemClassificationCode></cac:RequiredCommodityClassification></cac:ProcurementProject>
+</cac-place-ext:ContractFolderStatus></entry>
+</feed>
