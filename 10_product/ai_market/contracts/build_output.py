@@ -27,8 +27,9 @@ TABLES = [
      [("total_is_sum_of_bands", "The total row equals the sum of the bands",
        "SELECT year_code FROM fct_ai_companies_by_size GROUP BY year_code HAVING sum(CASE WHEN row_type_code = 'band' THEN ai_companies_estimate_cnt END) <> sum(CASE WHEN row_type_code = 'total' THEN ai_companies_estimate_cnt END)")]),
     ("fct_ai_companies_by_sector", "Companies of 10 or more employees using AI in Spain by sector (C2)",
-     "DIRCE companies inside the survey scope x Eurostat share by NACE aggregate. No estimate for cells flagged low reliability "
-     "by Eurostat or with fewer than 100 companies (own rule).",
+     "DIRCE companies inside the survey scope x Eurostat share by NACE aggregate. This table has no total row, so cells "
+     "flagged low reliability by Eurostat or with fewer than 100 companies (own rule) keep their row and their published % "
+     "but get no estimate. In C4, where rows add up to regional totals, small cells keep their estimate and only carry the flag.",
      "One row per year and Eurostat NACE aggregate",
      [("year_code", S, "Reference year", True),
       ("nace_eurostat_code", S, "Eurostat NACE Rev. 2 aggregate (C10-C12, J62_J63...)", True),
@@ -39,7 +40,7 @@ TABLES = [
       ("low_reliability_flag", B, "Eurostat flags the Spanish cell as low reliability", True),
       ("non_significant_flag", B, "Fewer than 100 companies: kept, but out of rankings and crossings", True),
       ("ai_companies_estimate_cnt", L, "Estimated companies using AI; empty when flagged", False)],
-     [("flagged_cells_have_no_estimate", "Flagged cells carry no estimate",
+     [("flagged_cells_have_no_estimate", "Flagged sector cells carry no estimate (this table has no total row)",
        "SELECT * FROM fct_ai_companies_by_sector WHERE (low_reliability_flag OR non_significant_flag) AND ai_companies_estimate_cnt IS NOT NULL")]),
     ("fct_ai_companies_by_region", "Companies of 10 or more employees using AI by region (C3)",
      "DIRCE companies inside the survey scope x INE ICT survey share of the region (CNAE-25). INE figures only. The national "
@@ -59,7 +60,11 @@ TABLES = [
        "SELECT 1 FROM fct_ai_companies_by_region HAVING sum(CASE WHEN row_type_code = 'region' THEN ai_companies_estimate_cnt END) <> sum(CASE WHEN row_type_code = 'total' THEN ai_companies_estimate_cnt END)")]),
     ("fct_ai_companies_by_region_size", "Companies using AI by region and size band (C4)",
      "INE figures only. Start: national % of the size band x % of the region / national %. Then capped raking: each region "
-     "matches its published %, size bands follow the national % rescaled to the regional total, no cell above 100 %.",
+     "matches its published %, size bands follow the national % rescaled to the regional total, no cell above 100 %. "
+     "Converged means every region within 0.01 points of its published % and every size band within 0.01 points of its "
+     "rescaled target; the gap against the published national % of each size band (for example 29.71 against 29.14 for "
+     "10-49) comes from that rescaling and is not a failure. Cells with fewer than 100 companies keep their estimate, so "
+     "regional totals still add up, and carry non_significant_flag: never rank or quote them alone.",
      "One row per region and size band",
      [("territory_code", S, "INE region code (01 to 19)", True),
       ("territory_name", S, "Region label as published by INE", False),
@@ -75,7 +80,7 @@ TABLES = [
       ("ipf_iterations_cnt", L, "Raking rounds", False),
       ("ipf_converged_flag", B, "Raking reached the tolerance of 0.01 points", True),
       ("non_significant_flag", B, "Fewer than 100 companies: kept, but out of rankings and crossings", True)],
-     [("raking_converged", "The raking converged", "SELECT * FROM fct_ai_companies_by_region_size WHERE NOT ipf_converged_flag"),
+     [("raking_converged", "The raking converged: regions and rescaled size targets within 0.01 points", "SELECT * FROM fct_ai_companies_by_region_size WHERE NOT ipf_converged_flag"),
       ("no_cell_above_100", "No cell above 100 %", "SELECT * FROM fct_ai_companies_by_region_size WHERE ai_use_pct > 100")]),
     ("fct_ai_use_spain_vs_eu27", "Spain against the EU27 in AI use (C9)",
      "Eurostat published figures only, every published year, by size band and by sector. Gap in percentage points. Never "
@@ -163,7 +168,7 @@ card = {
              "answer": "20.27 % against 19.95 % for companies of 10 or more employees (+0.32 points, Eurostat)."}],
         "constraints": [
             {"constraint": "Never combine INE and Eurostat figures in one figure."},
-            {"constraint": "Do not rank cells flagged non-significant or low reliability."},
+            {"constraint": "Do not rank or quote alone cells flagged non-significant or low reliability; in C4 they keep their estimate so totals add up."},
             {"constraint": "Say that company counts are estimates, not official statistics."}]},
     "inputPorts": [{"name": n, "version": "1.0.0", "contractId": c} for n, c in [
         ("eurostat_ai", "ai_market_source_eurostat_ai"), ("ine_dirce", "ai_market_source_ine_dirce"),

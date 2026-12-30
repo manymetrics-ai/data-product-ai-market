@@ -94,8 +94,10 @@ schema:
   physicalName: fct_ai_companies_by_sector
   physicalType: table
   businessName: Companies of 10 or more employees using AI in Spain by sector (C2)
-  description: DIRCE companies inside the survey scope x Eurostat share by NACE aggregate. No estimate for cells flagged low
-    reliability by Eurostat or with fewer than 100 companies (own rule).
+  description: DIRCE companies inside the survey scope x Eurostat share by NACE aggregate. This table has no total row, so
+    cells flagged low reliability by Eurostat or with fewer than 100 companies (own rule) keep their row and their published
+    % but get no estimate. In C4, where rows add up to regional totals, small cells keep their estimate and only carry the
+    flag.
   dataGranularityDescription: One row per year and Eurostat NACE aggregate
   properties:
   - name: year_code
@@ -149,7 +151,7 @@ schema:
     description: Citation to show next to every figure
   quality:
   - name: flagged_cells_have_no_estimate
-    description: Flagged cells carry no estimate
+    description: Flagged sector cells carry no estimate (this table has no total row)
     type: sql
     dimension: consistency
     severity: error
@@ -230,7 +232,11 @@ schema:
   physicalType: table
   businessName: Companies using AI by region and size band (C4)
   description: 'INE figures only. Start: national % of the size band x % of the region / national %. Then capped raking: each
-    region matches its published %, size bands follow the national % rescaled to the regional total, no cell above 100 %.'
+    region matches its published %, size bands follow the national % rescaled to the regional total, no cell above 100 %.
+    Converged means every region within 0.01 points of its published % and every size band within 0.01 points of its rescaled
+    target; the gap against the published national % of each size band (for example 29.71 against 29.14 for 10-49) comes from
+    that rescaling and is not a failure. Cells with fewer than 100 companies keep their estimate, so regional totals still
+    add up, and carry non_significant_flag: never rank or quote them alone.'
   dataGranularityDescription: One row per region and size band
   properties:
   - name: territory_code
@@ -305,7 +311,7 @@ schema:
     description: Citation to show next to every figure
   quality:
   - name: raking_converged
-    description: The raking converged
+    description: 'The raking converged: regions and rescaled size targets within 0.01 points'
     type: sql
     dimension: consistency
     severity: error

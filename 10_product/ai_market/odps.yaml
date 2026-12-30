@@ -31,7 +31,8 @@ context:
     answer: 20.27 % against 19.95 % for companies of 10 or more employees (+0.32 points, Eurostat).
   constraints:
   - constraint: Never combine INE and Eurostat figures in one figure.
-  - constraint: Do not rank cells flagged non-significant or low reliability.
+  - constraint: Do not rank or quote alone cells flagged non-significant or low reliability; in C4 they keep their estimate
+      so totals add up.
   - constraint: Say that company counts are estimates, not official statistics.
 inputPorts:
 - name: eurostat_ai
