@@ -309,5 +309,8 @@ def fct_ai_companies_by_region_size():
     names = (dlt.read("silver_ine_eticce_ccaa_rates").select("territory_code", "territory_name", "reference_period_code")
              .distinct())
     return (raked.join(names, "territory_code", "left")
+            # Own rule (Guidelines, 30/12/2026): cells with fewer than 100 companies are kept, so totals still add
+            # up, but flagged and left out of rankings and crossings.
+            .withColumn("non_significant_flag", F.col("companies_in_scope_cnt") < NON_SIGNIFICANT_MIN_CNT)
             .withColumn("estimate_flag", F.lit(True))
             .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE y encuesta TIC, tablas 82404 y 82382); estimación de manymetrics.ai")))
