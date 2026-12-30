@@ -87,7 +87,8 @@ def parse_ine_dirce(text, source_name):
                 "cnae_ine_code": cnae["Codigo"] if cnae else None,
                 "cnae_name": cnae["Nombre"] if cnae else None,
                 "year_code": str(d.get("Anyo")) if d.get("Anyo") is not None else None,
-                "companies_cnt": d.get("Valor"),
+                # INE sends counts as decimals (3310824.0); written as integers so Spark reads them as long
+                "companies_cnt": int(d["Valor"]) if d.get("Valor") is not None else None,
                 "secret_flag": bool(d.get("Secreto")),
             })
     return rows

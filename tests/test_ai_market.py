@@ -31,6 +31,7 @@ def test_dirce_reads_codes_and_ids_not_names():
     assert [r["territory_code"] for r in rows] == ["00", "13", "13"]
     assert rows[0]["territory_level_code"] == "national" and rows[1]["territory_level_code"] == "region"
     assert rows[1]["cnae_ine_code"] == "MBX" and rows[1]["employee_band_id"] == "15730"
+    assert rows[0]["companies_cnt"] == 100 and isinstance(rows[0]["companies_cnt"], int)  # 100.0 in the file
     assert rows[2]["employee_band_id"] == "382512"          # band without INE code: the id is used
     assert rows[2]["companies_cnt"] is None and rows[2]["secret_flag"] is True
 
