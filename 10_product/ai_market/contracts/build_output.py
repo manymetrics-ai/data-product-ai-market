@@ -132,6 +132,26 @@ TABLES = [
       ("partial_year_flag", B, "The year is still open", True)],
      [("awarded_only_when_awarded", "Awarded amounts only for ADJ and RES",
        "SELECT * FROM fct_ai_public_tenders_by_region WHERE awarded_amt IS NOT NULL AND status_code NOT IN ('ADJ', 'RES')")]),
+    ("fct_ai_grant_calls", "AI grant calls and their granting bodies",
+     "BDNS calls whose title mentions AI, with the granting body, its region and the years with grants, to prepare before a "
+     "call opens. Public bodies only. Opening and closing dates are not loaded yet.",
+     "One row per call",
+     [("call_id", S, "BDNS call id", True),
+      ("call_code", S, "BDNS call number", False),
+      ("call_title_name", S, "Call title", True),
+      ("administration_level_code", S, "BDNS level: ESTADO, AUTONOMICA, LOCAL or OTROS", True),
+      ("administration_name", S, "Administration (nivel2)", False),
+      ("granting_body_name", S, "Granting body (nivel3)", False),
+      ("territory_group_code", S, "region or central_government", True),
+      ("territory_code", S, "INE region code; empty for central_government", False),
+      ("territory_name", S, "Region label as published by INE", False),
+      ("grants_cnt", L, "Grants", True),
+      ("companies_cnt", L, "Distinct companies among the beneficiaries", True),
+      ("amount_amt", D, "Granted amount, EUR", False),
+      ("first_grant_date", S, "First grant date", False),
+      ("last_grant_date", S, "Last grant date", False),
+      ("grant_years_cnt", L, "Number of years with grants (recurring calls)", True)],
+     []),
 ]
 
 
@@ -145,7 +165,7 @@ def prop(n, t, d, req):
 
 schema = []
 for name, business, desc, gran, cols, rules in TABLES:
-    extra = [] if name in ("fct_ai_use_spain_vs_eu27", "fct_ai_public_grants_by_region", "fct_ai_public_tenders_by_region") else COMMON_EST
+    extra = [] if name in ("fct_ai_use_spain_vs_eu27", "fct_ai_public_grants_by_region", "fct_ai_public_tenders_by_region", "fct_ai_grant_calls") else COMMON_EST
     obj = {"name": name, "physicalName": name, "physicalType": "table", "businessName": business,
            "description": desc, "dataGranularityDescription": gran,
            "properties": [prop(*c) for c in cols] + [prop(n, t, d, False) for n, t, d in extra]

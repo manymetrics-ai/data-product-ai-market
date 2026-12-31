@@ -526,6 +526,85 @@ schema:
     businessImpact: operational
     query: SELECT * FROM fct_ai_public_tenders_by_region WHERE awarded_amt IS NOT NULL AND status_code NOT IN ('ADJ', 'RES')
     mustBe: 0
+- name: fct_ai_grant_calls
+  physicalName: fct_ai_grant_calls
+  physicalType: table
+  businessName: AI grant calls and their granting bodies
+  description: BDNS calls whose title mentions AI, with the granting body, its region and the years with grants, to prepare
+    before a call opens. Public bodies only. Opening and closing dates are not loaded yet.
+  dataGranularityDescription: One row per call
+  properties:
+  - name: call_id
+    logicalType: string
+    physicalType: string
+    description: BDNS call id
+    required: true
+  - name: call_code
+    logicalType: string
+    physicalType: string
+    description: BDNS call number
+  - name: call_title_name
+    logicalType: string
+    physicalType: string
+    description: Call title
+    required: true
+  - name: administration_level_code
+    logicalType: string
+    physicalType: string
+    description: 'BDNS level: ESTADO, AUTONOMICA, LOCAL or OTROS'
+    required: true
+  - name: administration_name
+    logicalType: string
+    physicalType: string
+    description: Administration (nivel2)
+  - name: granting_body_name
+    logicalType: string
+    physicalType: string
+    description: Granting body (nivel3)
+  - name: territory_group_code
+    logicalType: string
+    physicalType: string
+    description: region or central_government
+    required: true
+  - name: territory_code
+    logicalType: string
+    physicalType: string
+    description: INE region code; empty for central_government
+  - name: territory_name
+    logicalType: string
+    physicalType: string
+    description: Region label as published by INE
+  - name: grants_cnt
+    logicalType: integer
+    physicalType: long
+    description: Grants
+    required: true
+  - name: companies_cnt
+    logicalType: integer
+    physicalType: long
+    description: Distinct companies among the beneficiaries
+    required: true
+  - name: amount_amt
+    logicalType: number
+    physicalType: double
+    description: Granted amount, EUR
+  - name: first_grant_date
+    logicalType: string
+    physicalType: string
+    description: First grant date
+  - name: last_grant_date
+    logicalType: string
+    physicalType: string
+    description: Last grant date
+  - name: grant_years_cnt
+    logicalType: integer
+    physicalType: long
+    description: Number of years with grants (recurring calls)
+    required: true
+  - name: source_citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation to show next to every figure
 team:
   name: manymetrics.ai
   members:

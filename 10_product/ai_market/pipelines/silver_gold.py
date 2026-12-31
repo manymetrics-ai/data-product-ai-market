@@ -468,3 +468,24 @@ def fct_ai_public_tenders_by_region():
             .withColumn("partial_year_flag", F.col("tender_year_code") == CURRENT_YEAR)
             .withColumn("source_citation_name", F.lit("Fuente: Plataforma de Contratación del Sector Público; "
                                                       "elaboración de manymetrics.ai")))
+
+
+@dlt.table(name="fct_ai_grant_calls",
+           comment="BDNS calls whose title mentions AI, one row per call, with the granting body, its region and the "
+                   "years with grants. Public bodies only, no beneficiaries named. Built from the grants already loaded "
+                   "(opening and closing dates and regulatory bases need a new load from the BDNS calls API). "
+                   "Origen de los datos: Intervención General de la Administración del Estado (approved 31/12/2026).",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_grant_calls():
+    g = dlt.read("silver_bdns_ai_grants")
+    return (g.groupBy("call_id", "call_code", "call_title_name", "administration_level_code", "administration_name",
+                      "granting_body_name", "territory_group_code", "territory_code")
+            .agg(F.count("*").alias("grants_cnt"),
+                 F.countDistinct(F.when(F.col("entity_type_code") == "company", F.col("nif_code"))).alias("companies_cnt"),
+                 F.round(F.sum("amount_amt"), 2).alias("amount_amt"),
+                 F.min("grant_date").alias("first_grant_date"), F.max("grant_date").alias("last_grant_date"),
+                 F.array_sort(F.collect_set(F.year("grant_date").cast("string"))).alias("grant_year_codes"))
+            .withColumn("grant_years_cnt", F.size("grant_year_codes"))
+            .join(_territory_names(), "territory_code", "left")
+            .withColumn("source_citation_name", F.lit("Origen de los datos: Intervención General de la "
+                                                      "Administración del Estado (BDNS); elaboración de manymetrics.ai")))
