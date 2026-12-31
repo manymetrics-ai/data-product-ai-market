@@ -314,3 +314,37 @@ def fct_ai_companies_by_region_size():
             .withColumn("non_significant_flag", F.col("companies_in_scope_cnt") < NON_SIGNIFICANT_MIN_CNT)
             .withColumn("estimate_flag", F.lit(True))
             .withColumn("source_citation_name", F.lit("Fuente: INE (DIRCE y encuesta TIC, tablas 82404 y 82382); estimación de manymetrics.ai")))
+
+
+# ---------------- Step 4: PLACSP and BDNS (approved 30 and 31/12/2026) ----------------
+
+@dlt.table(comment="PLACSP AI-related tenders, one row per file (expediente) and lot, latest version. Lot is empty "
+                   "when the tender has no lot results. Winners: legal persons only. Title-only search, so counts are "
+                   "a conservative lower bound.",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_placsp_ai_lots():
+    b = dlt.read("bronze_placsp_ai_tenders")
+    x = (b.withColumn("w", F.explode_outer("winners"))
+         .withColumn("lot_code", F.coalesce(F.col("w.lot_code"), F.lit("")))
+         .withColumn("folder_key_code", F.coalesce(F.col("folder_code"), F.col("entry_id"))))
+    latest = Window.partitionBy("folder_key_code", "lot_code").orderBy(
+        F.col("updated_at").desc_nulls_last(), F.col("month_code").desc())
+    return (x.withColumn("_rn", F.row_number().over(latest)).where(F.col("_rn") == 1)
+            .select("folder_key_code", "lot_code", "entry_id", "title_name", "status_code", "contracting_party_name",
+                    "nuts_code", "cpv_codes", "it_services_cpv_flag",
+                    F.col("budget_amt").cast("double").alias("budget_amt"), "lots_cnt",
+                    F.col("w.entity_type_code").alias("entity_type_code"), F.col("w.nif_code").alias("nif_code"),
+                    F.col("w.winner_name").alias("winner_name"),
+                    F.col("w.awarded_amt").cast("double").alias("awarded_amt"),
+                    F.col("w.result_code").alias("result_code"), "matched_terms", "rule_version", "month_code",
+                    "updated_at", "source_url", "citation_name", "licence_name", "extracted_at"))
+
+
+@dlt.table(comment="BDNS AI-related grants, one row per grant. Natural persons without name or ID. The location is the "
+                   "granting administration, not the beneficiary.",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_bdns_ai_grants():
+    b = dlt.read("bronze_bdns_ai_grants")
+    latest = Window.partitionBy("grant_id").orderBy(F.col("published_date").desc_nulls_last())
+    return (b.withColumn("_rn", F.row_number().over(latest)).where(F.col("_rn") == 1).drop("_rn", "source_file_name")
+            .withColumn("grant_date", F.to_date("grant_date")).withColumn("published_date", F.to_date("published_date")))

@@ -1,5 +1,4 @@
-"""Exploration of PLACSP (step 4, approved by the owner on 30/12/2026). Not part of the product: it writes a
-sample to the landing Volume for the owner to review false positives before anything is built.
+"""Readers of PLACSP (public tenders) and of the AI keyword rule, shared by the ingest and the exploration job.
 
 Rules approved in note 03, section 4.14:
 - A tender is AI-related only by keyword (title or summary); CPV 72* is only a flag, never enough on its own.
@@ -12,6 +11,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 
+RULE_VERSION = "2026-12-31.1"   # change it whenever the terms change: the months are then processed again
 TERMS_ANY_CASE = [
     "inteligencia artificial generativa", "inteligencia artificial", "ia generativa", "machine learning",
     "aprendizaje automático", "aprendizaje automatico", "aprendizaje profundo", "deep learning",
@@ -102,6 +102,7 @@ def parse_entry(entry):
         break
     return {
         "entry_id": _first(entry, "id"),
+        "updated_at": _first(entry, "updated"),
         "title_name": title,
         "summary_text": (summary or "")[:500],
         "status_code": _first(entry, "ContractFolderStatusCode"),

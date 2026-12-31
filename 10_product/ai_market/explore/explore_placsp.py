@@ -18,7 +18,7 @@ BASE = "https://contrataciondelsectorpublico.gob.es/sindicacion/sindicacion_643/
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--landing", required=True)
-    ap.add_argument("--code-dir", required=True)
+    ap.add_argument("--code-dir", required=True, help="folder of ingest/placsp.py")
     ap.add_argument("--year", default="2026")
     ap.add_argument("--months", default="01,02,03,04,05,06,07,08,09,10,11")
     args = ap.parse_args()

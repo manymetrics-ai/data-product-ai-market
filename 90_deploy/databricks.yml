@@ -50,9 +50,32 @@ resources:
               - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
               - --code-dir
               - ${workspace.file_path}/10_product/ai_market/ingest
+        - task_key: ingest_placsp
+          environment_key: default
+          timeout_seconds: 14400
+          spark_python_task:
+            python_file: ../10_product/ai_market/ingest/placsp_monthly.py
+            parameters:
+              - --landing
+              - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+              - --code-dir
+              - ${workspace.file_path}/10_product/ai_market/ingest
+              - --start
+              - "2026-01"
+        - task_key: ingest_bdns
+          environment_key: default
+          spark_python_task:
+            python_file: ../10_product/ai_market/ingest/bdns.py
+            parameters:
+              - --landing
+              - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
+              - --code-dir
+              - ${workspace.file_path}/10_product/ai_market/ingest
         - task_key: refresh_bronze
           depends_on:
             - task_key: ingest_sources
+            - task_key: ingest_placsp
+            - task_key: ingest_bdns
           pipeline_task:
             pipeline_id: ${resources.pipelines.ai_market_bronze.id}
         - task_key: housekeeping
@@ -92,7 +115,7 @@ resources:
               - --landing
               - /Volumes/${var.catalog}/${var.schema}/${var.landing_volume}
               - --code-dir
-              - ${workspace.file_path}/10_product/ai_market/explore
+              - ${workspace.file_path}/10_product/ai_market/ingest
               - --year
               - "2026"
       environments:

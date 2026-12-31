@@ -1,0 +1,217 @@
+# Data contract (ODCS v3.2.0). Its quality rules are the quality gate before Bronze (MAN-61).
+apiVersion: v3.2.0
+kind: DataContract
+id: ai_market_source_bdns
+name: BDNS grants related to AI
+version: 1.0.0
+status: active
+domain: ai_adoption
+description:
+  purpose: Grants published in the national grants database whose call title matches the approved AI keyword rule, full snapshot
+    on every run (BDNS API).
+  usage: 'Source contract of the Bronze layer: its quality rules are the quality gate before Bronze.'
+  limitations: 'SNPSAP reuse conditions: cite "Origen de los datos: Intervención General de la Administración del Estado"
+    and the update date; personal data only for statistical purposes after dissociation, so natural persons never carry name
+    or ID. The location is that of the granting administration, not of the beneficiary.'
+tags:
+- ai_market
+- source
+- bronze
+servers:
+- server: dev
+  type: databricks
+  host: https://dbc-603e49c2-97a5.cloud.databricks.com
+  catalog: workspace
+  schema: data_product_ai_market
+schema:
+- name: bronze_bdns_ai_grants
+  physicalName: bronze_bdns_ai_grants
+  physicalType: table
+  businessName: BDNS grants related to AI
+  description: Grants published in the national grants database whose call title matches the approved AI keyword rule, full
+    snapshot on every run (BDNS API).
+  dataGranularityDescription: One row per grant (concesión)
+  authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://www.infosubvenciones.es/bdnstrans/GE/es/avisolegal
+  properties:
+  - name: source_name
+    logicalType: string
+    physicalType: string
+    description: Source identifier
+    required: true
+  - name: grant_id
+    logicalType: string
+    physicalType: string
+    description: Grant id
+    required: true
+  - name: grant_code
+    logicalType: string
+    physicalType: string
+    description: Grant code
+  - name: grant_date
+    logicalType: string
+    physicalType: string
+    description: Grant date
+    required: true
+  - name: entity_type_code
+    logicalType: string
+    physicalType: string
+    description: company, association_foundation, natural_person, public_body, other_entity or unknown
+    required: true
+  - name: nif_code
+    logicalType: string
+    physicalType: string
+    description: NIF, legal persons only
+  - name: beneficiary_name
+    logicalType: string
+    physicalType: string
+    description: Beneficiary name, legal persons only
+  - name: instrument_name
+    logicalType: string
+    physicalType: string
+    description: Aid instrument
+  - name: amount_amt
+    logicalType: number
+    physicalType: double
+    description: Amount (EUR)
+  - name: aid_equivalent_amt
+    logicalType: number
+    physicalType: double
+    description: Aid equivalent (EUR)
+  - name: call_id
+    logicalType: string
+    physicalType: string
+    description: Call id
+  - name: call_code
+    logicalType: string
+    physicalType: string
+    description: Call number
+  - name: call_title_name
+    logicalType: string
+    physicalType: string
+    description: Call title
+    required: true
+  - name: administration_level_code
+    logicalType: string
+    physicalType: string
+    description: ESTATAL, AUTONOMICA, LOCAL or OTROS
+  - name: administration_name
+    logicalType: string
+    physicalType: string
+    description: Region or body (nivel2)
+  - name: granting_body_name
+    logicalType: string
+    physicalType: string
+    description: Granting body (nivel3)
+  - name: published_date
+    logicalType: string
+    physicalType: string
+    description: Date published in BDNS
+  - name: matched_terms
+    logicalType: array
+    physicalType: array
+    description: Keywords found in the call title
+    required: true
+  - name: rule_version
+    logicalType: string
+    physicalType: string
+    description: Version of the keyword rule
+    required: true
+  - name: source_url
+    logicalType: string
+    physicalType: string
+    description: URL the file was downloaded from
+  - name: licence_name
+    logicalType: string
+    physicalType: string
+    description: Licence of the source
+  - name: citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation required by the publisher
+  - name: extracted_at
+    logicalType: date
+    physicalType: timestamp
+    description: When the file was downloaded
+    required: true
+  - name: manifest_ok_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the download returned HTTP 200, a non-empty body and parsed rows
+  - name: content_sha256_code
+    logicalType: string
+    physicalType: string
+    description: SHA-256 of the downloaded file
+  - name: manifest_rows_cnt
+    logicalType: integer
+    physicalType: long
+    description: Rows parsed from the file in the ingest task
+  - name: source_file_name
+    logicalType: string
+    physicalType: string
+    description: Path of rows.jsonl in the landing Volume
+  quality:
+  - name: manifest_ok
+    description: The download and parsing of the file were correct
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: manifest_ok_flag = true
+  - name: extracted_at_present
+    description: The extraction date is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: extracted_at IS NOT NULL
+  - name: grant_present
+    description: Every row has a grant id
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: grant_id IS NOT NULL
+  - name: keyword_matched
+    description: Every row matched at least one keyword
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: size(matched_terms) > 0
+  - name: natural_persons_dissociated
+    description: Natural persons never carry name or ID
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: entity_type_code <> 'natural_person' OR (nif_code IS NULL AND beneficiary_name IS NULL)
+  - name: amount_not_negative
+    description: Amounts are not negative
+    type: custom
+    dimension: accuracy
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: amount_amt IS NULL OR amount_amt >= 0
+team:
+  name: manymetrics.ai
+  members:
+  - username: manymetrics.ai
+    role: owner
+support:
+- channel: issues
+  url: https://github.com/manymetrics-ai/data-product-ai-market/issues
+customProperties:
+- property: layer
+  value: bronze
+- property: qualityEngine
+  value: databricks-lakeflow-expectations
+- property: quarantineTable
+  value: quarantine_bdns_ai_grants

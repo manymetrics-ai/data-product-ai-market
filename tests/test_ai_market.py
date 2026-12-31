@@ -121,8 +121,7 @@ def test_capped_ipf_saturated_cell_stays_at_cap():
 
 
 # ---------- PLACSP exploration (approved 30/12/2026) ----------
-sys.path.append(os.path.join(ROOT, "10_product", "ai_market", "explore"))
-import placsp  # noqa: E402
+import placsp  # noqa: E402  (10_product/ai_market/ingest, already on the path)
 
 
 def test_placsp_keywords_capitals_and_boundaries():
@@ -148,3 +147,29 @@ def test_placsp_entry_winners_keep_only_legal_persons():
     assert not entries[1]["matched_terms"] and entries[1]["it_services_cpv_flag"]   # CPV 72 alone is not enough
     assert placsp.entity_type("G12345678")[0] == "association_foundation"
     assert placsp.entity_type("E12345678")[0] == "other_entity"
+
+
+# ---------- Step 4 loads: PLACSP monthly and BDNS (approved 30 and 31/12/2026) ----------
+import placsp_monthly  # noqa: E402
+import bdns  # noqa: E402
+
+placsp_monthly.placsp = placsp
+
+
+def test_placsp_months_to_process_skips_done_months_and_current_month():
+    done = {"202601": placsp.RULE_VERSION, "202602": "old-rule"}
+    todo = placsp_monthly.months_to_process("2026-01", dt.date(2026, 4, 15), done)
+    assert todo == ["202602", "202603"]          # January done; February with an old rule; April still open
+    assert placsp_monthly.months_to_process("2026-11", dt.date(2027, 1, 2), {}) == ["202611", "202612"]
+
+
+def test_bdns_rows_dissociate_natural_persons_and_keep_companies():
+    company = bdns.to_row({"id": 1, "beneficiario": "B75702589 SANTANA VALLEY CONSULTING, S.L.", "importe": 50000,
+                           "convocatoria": "Subvenciones a empresas para implantar soluciones de inteligencia artificial",
+                           "nivel1": "AUTONOMICA", "nivel2": "EXTREMADURA"}, placsp)
+    assert company["entity_type_code"] == "company" and company["nif_code"] == "B75702589"
+    assert company["beneficiary_name"] == "SANTANA VALLEY CONSULTING, S.L." and company["matched_terms"] == ["inteligencia artificial"]
+    person = bdns.to_row({"id": 2, "beneficiario": "***2117** HECTOR EJEMPLO .", "importe": 34000,
+                          "convocatoria": "Ayudas para proyectos de IA"}, placsp)
+    assert person["entity_type_code"] == "natural_person" and person["nif_code"] is None and person["beneficiary_name"] is None
+    assert person["matched_terms"] == ["IA"]

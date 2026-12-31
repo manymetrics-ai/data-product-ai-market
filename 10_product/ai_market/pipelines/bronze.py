@@ -13,7 +13,8 @@ import dlt
 import yaml
 from pyspark.sql import Window
 from pyspark.sql import functions as F
-from pyspark.sql.types import (BooleanType, DoubleType, LongType, StringType, StructField, StructType)
+from pyspark.sql.types import (ArrayType, BooleanType, DoubleType, LongType, StringType, StructField,
+                               StructType)
 
 LANDING = spark.conf.get("landing_path")  # noqa: F821 (spark is provided by the pipeline)
 CONTRACTS = spark.conf.get("contracts_dir")  # noqa: F821
@@ -32,6 +33,8 @@ EUROSTAT_RULES = _rules("eurostat_ai.odcs.yaml")
 DIRCE_RULES = _rules("ine_dirce.odcs.yaml")
 ETICCE_RULES = _rules("ine_eticce_ccaa.odcs.yaml")
 ETICCE_SIZE_RULES = _rules("ine_eticce_size.odcs.yaml")
+PLACSP_RULES = _rules("placsp.odcs.yaml")
+BDNS_RULES = _rules("bdns.odcs.yaml")
 
 S = StringType()
 EUROSTAT_SCHEMA = StructType([StructField(c, S) for c in (
@@ -49,6 +52,22 @@ ETICCE_SCHEMA = StructType([StructField(c, S) for c in (
 ETICCE_SIZE_SCHEMA = StructType([StructField(c, S) for c in (
     "source_name", "activity_group_name", "activity_level_code", "indicator_code", "indicator_name", "size_name",
     "reference_period_code", "value_text")] + [StructField("value_pct", DoubleType())])
+WINNER = StructType([StructField(c, S) for c in (
+    "entity_type_code", "nif_code", "winner_name", "awarded_amt", "result_code", "lot_code")])
+PLACSP_SCHEMA = StructType([StructField(c, S) for c in (
+    "entry_id", "updated_at", "month_code", "title_name", "summary_text", "status_code", "folder_code",
+    "contracting_party_name", "nuts_code", "budget_amt", "rule_version")]
+    + [StructField("cpv_codes", ArrayType(S)), StructField("it_services_cpv_flag", BooleanType()),
+       StructField("lots_cnt", LongType()), StructField("matched_terms", ArrayType(S)),
+       StructField("winners", ArrayType(WINNER))])
+BDNS_SCHEMA = StructType([StructField(c, S) for c in (
+    "source_name", "grant_id", "grant_code", "grant_date", "entity_type_code", "nif_code", "beneficiary_name",
+    "instrument_name", "call_id", "call_code", "call_title_name", "administration_level_code", "administration_name",
+    "granting_body_name", "published_date", "rule_version")]
+    + [StructField("amount_amt", DoubleType()), StructField("aid_equivalent_amt", DoubleType()),
+       StructField("matched_terms", ArrayType(S))])
+PLACSP_MANIFEST_SCHEMA = StructType([StructField(c, S) for c in ("url", "licence", "citation", "extracted_at", "sha256")]
+                                    + [StructField("ai_rows", LongType()), StructField("ok", BooleanType())])
 MANIFEST_SCHEMA = StructType([StructField(c, S) for c in (
     "source_name", "publisher", "url", "licence", "citation", "extracted_at", "sha256")]
     + [StructField("http_status", LongType()), StructField("bytes", LongType()),
@@ -119,6 +138,28 @@ _gate("ine_eticce_ccaa_values",
 _gate("ine_eticce_size_values",
       lambda: _latest_rows(["ine_eticce_size_82382"], ETICCE_SIZE_SCHEMA),
       ETICCE_SIZE_RULES, "INE ICT survey by activity group and size band (table 82382), national")
+
+
+def _placsp_rows():
+    """Every month file of PLACSP (each month is different data, so all of them are read), with its manifest."""
+    rows = (spark.read.schema(PLACSP_SCHEMA).json(f"{LANDING}/placsp_ai/*/rows.jsonl")  # noqa: F821
+            .withColumn("source_name", F.lit("placsp_ai"))
+            .withColumn("source_file_name", F.col("_metadata.file_path"))
+            .withColumn("run_dir", F.regexp_replace("source_file_name", "/rows.jsonl$", "")))
+    man = (spark.read.schema(PLACSP_MANIFEST_SCHEMA).option("multiLine", True)  # noqa: F821
+           .json(f"{LANDING}/placsp_ai/*/manifest.json")
+           .select(F.regexp_replace(F.col("_metadata.file_path"), "/manifest.json$", "").alias("run_dir"),
+                   F.col("url").alias("source_url"), F.col("licence").alias("licence_name"),
+                   F.col("citation").alias("citation_name"), F.to_timestamp("extracted_at").alias("extracted_at"),
+                   F.col("ok").alias("manifest_ok_flag"), F.col("sha256").alias("content_sha256_code"),
+                   F.col("ai_rows").alias("manifest_rows_cnt")))
+    return rows.join(man, "run_dir", "left").drop("run_dir")
+
+
+_gate("placsp_ai_tenders", _placsp_rows, PLACSP_RULES,
+      "PLACSP public tenders whose title matches the AI keyword rule, one row per tender version and month")
+_gate("bdns_ai_grants", lambda: _latest_rows(["bdns_ai_grants"], BDNS_SCHEMA), BDNS_RULES,
+      "BDNS grants whose call title matches the AI keyword rule; natural persons dissociated")
 
 
 # ---------- Control: the employee bands of each region and CNAE group add up to its total ----------

@@ -1,0 +1,216 @@
+# Data contract (ODCS v3.2.0). Its quality rules are the quality gate before Bronze (MAN-62).
+apiVersion: v3.2.0
+kind: DataContract
+id: ai_market_source_placsp
+name: PLACSP public tenders related to AI
+version: 1.0.0
+status: active
+domain: ai_adoption
+description:
+  purpose: Public tenders of the Spanish public sector whose title matches the approved AI keyword rule, one row per tender
+    version and month file (PLACSP ATOM, monthly ZIP).
+  usage: 'Source contract of the Bronze layer: its quality rules are the quality gate before Bronze.'
+  limitations: 'Reuse of public sector information (Law 37/2007), cite the Plataforma de Contratación del Sector Público.
+    Only the title is searched (the ATOM summary holds file codes); counts are a conservative lower bound because tender documents
+    (PDF) are not read. Winners: legal persons only; natural persons are never written.'
+tags:
+- ai_market
+- source
+- bronze
+servers:
+- server: dev
+  type: databricks
+  host: https://dbc-603e49c2-97a5.cloud.databricks.com
+  catalog: workspace
+  schema: data_product_ai_market
+schema:
+- name: bronze_placsp_ai_tenders
+  physicalName: bronze_placsp_ai_tenders
+  physicalType: table
+  businessName: PLACSP public tenders related to AI
+  description: Public tenders of the Spanish public sector whose title matches the approved AI keyword rule, one row per tender
+    version and month file (PLACSP ATOM, monthly ZIP).
+  dataGranularityDescription: One row per tender version (entry) and month file
+  authoritativeDefinitions:
+  - type: businessDefinition
+    url: https://contrataciondelsectorpublico.gob.es/wps/portal/DatosAbiertos
+  properties:
+  - name: source_name
+    logicalType: string
+    physicalType: string
+    description: Source identifier
+    required: true
+  - name: entry_id
+    logicalType: string
+    physicalType: string
+    description: ATOM entry id of the tender
+    required: true
+  - name: updated_at
+    logicalType: string
+    physicalType: string
+    description: When PLACSP updated this version
+  - name: month_code
+    logicalType: string
+    physicalType: string
+    description: Month file (YYYY-MM)
+    required: true
+  - name: title_name
+    logicalType: string
+    physicalType: string
+    description: Object of the contract (title)
+    required: true
+  - name: summary_text
+    logicalType: string
+    physicalType: string
+    description: 'ATOM summary: file code, contracting body, amount, status'
+  - name: status_code
+    logicalType: string
+    physicalType: string
+    description: PUB, EV, ADJ, RES, PRE, ANUL
+  - name: folder_code
+    logicalType: string
+    physicalType: string
+    description: File (expediente) code
+  - name: contracting_party_name
+    logicalType: string
+    physicalType: string
+    description: Contracting body
+  - name: nuts_code
+    logicalType: string
+    physicalType: string
+    description: NUTS code of the place of execution
+  - name: cpv_codes
+    logicalType: array
+    physicalType: array
+    description: CPV codes
+  - name: it_services_cpv_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: 'Has a CPV of IT services (72*): a flag, never a selection criterion'
+  - name: budget_amt
+    logicalType: string
+    physicalType: string
+    description: Budget without taxes (EUR)
+  - name: lots_cnt
+    logicalType: integer
+    physicalType: long
+    description: Number of lots
+  - name: matched_terms
+    logicalType: array
+    physicalType: array
+    description: Keywords found in the title
+    required: true
+  - name: winners
+    logicalType: array
+    physicalType: array
+    description: 'Award results: entity type, NIF and name (legal persons only), awarded amount, result code, lot'
+  - name: rule_version
+    logicalType: string
+    physicalType: string
+    description: Version of the keyword rule
+    required: true
+  - name: source_url
+    logicalType: string
+    physicalType: string
+    description: URL the file was downloaded from
+  - name: licence_name
+    logicalType: string
+    physicalType: string
+    description: Licence of the source
+  - name: citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation required by the publisher
+  - name: extracted_at
+    logicalType: date
+    physicalType: timestamp
+    description: When the file was downloaded
+    required: true
+  - name: manifest_ok_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the download returned HTTP 200, a non-empty body and parsed rows
+  - name: content_sha256_code
+    logicalType: string
+    physicalType: string
+    description: SHA-256 of the downloaded file
+  - name: manifest_rows_cnt
+    logicalType: integer
+    physicalType: long
+    description: Rows parsed from the file in the ingest task
+  - name: source_file_name
+    logicalType: string
+    physicalType: string
+    description: Path of rows.jsonl in the landing Volume
+  quality:
+  - name: manifest_ok
+    description: The download and parsing of the file were correct
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: manifest_ok_flag = true
+  - name: extracted_at_present
+    description: The extraction date is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: extracted_at IS NOT NULL
+  - name: entry_present
+    description: Every row has an entry id
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: entry_id IS NOT NULL
+  - name: title_present
+    description: Every row has a title
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: title_name IS NOT NULL AND title_name <> ''
+  - name: keyword_matched
+    description: Every row matched at least one keyword
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: size(matched_terms) > 0
+  - name: rule_version_present
+    description: The keyword rule version is known
+    type: custom
+    dimension: completeness
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: rule_version IS NOT NULL
+  - name: month_is_month
+    description: The month file is YYYY-MM
+    type: custom
+    dimension: conformity
+    severity: error
+    businessImpact: operational
+    engine: databricks-lakeflow-expectations
+    implementation: month_code RLIKE '^[0-9]{4}-[0-9]{2}$'
+team:
+  name: manymetrics.ai
+  members:
+  - username: manymetrics.ai
+    role: owner
+support:
+- channel: issues
+  url: https://github.com/manymetrics-ai/data-product-ai-market/issues
+customProperties:
+- property: layer
+  value: bronze
+- property: qualityEngine
+  value: databricks-lakeflow-expectations
+- property: quarantineTable
+  value: quarantine_placsp_ai_tenders
