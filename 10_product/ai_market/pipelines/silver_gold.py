@@ -318,16 +318,20 @@ def fct_ai_companies_by_region_size():
 
 # ---------------- Step 4: PLACSP and BDNS (approved 30 and 31/12/2026) ----------------
 
-@dlt.view(comment="PLACSP lots, latest version, with the region of the place of execution")
+@dlt.view(comment="PLACSP lots of the latest version of each file, with the region of the place of execution")
 @dlt.expect("nuts_in_reference", "quarantine_reason_name IS NULL")
 def stg_silver_placsp_ai_lots():
     b = dlt.read("bronze_placsp_ai_tenders")
-    x = (b.withColumn("w", F.explode_outer("winners"))
-         .withColumn("lot_code", F.coalesce(F.col("w.lot_code"), F.lit("")))
-         .withColumn("folder_key_code", F.coalesce(F.col("folder_code"), F.col("entry_id"))))
-    latest = Window.partitionBy("folder_key_code", "lot_code").orderBy(
-        F.col("updated_at").desc_nulls_last(), F.col("month_code").desc())
-    return (x.withColumn("_rn", F.row_number().over(latest)).where(F.col("_rn") == 1)
+    # The latest version of each file holds all its lots, so the whole file is taken from that version. Keeping the
+    # latest row per lot instead mixed versions: an early version without lot results (lot "") stayed next to the
+    # awarded lots of a later one, and 22 files were counted twice in C8 (found on 31/12/2026).
+    latest = Window.partitionBy("folder_key_code").orderBy(
+        F.col("updated_at").desc_nulls_last(), F.col("month_code").desc(), F.col("entry_id").desc())
+    x = (b.withColumn("folder_key_code", F.coalesce(F.col("folder_code"), F.col("entry_id")))
+         .withColumn("_rn", F.row_number().over(latest)).where(F.col("_rn") == 1)
+         .withColumn("w", F.explode_outer("winners"))
+         .withColumn("lot_code", F.coalesce(F.col("w.lot_code"), F.lit(""))))
+    return (x
             .select("folder_key_code", "lot_code", "entry_id", "title_name", "status_code", "contracting_party_name",
                     "nuts_code", "cpv_codes", "it_services_cpv_flag",
                     F.col("budget_amt").cast("double").alias("budget_amt"), "lots_cnt",
