@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cac-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonAggregateComponents-2" xmlns:cbc-place-ext="urn:dgpe:names:draft:codice-place-ext:schema:xsd:CommonBasicComponents-2" xmlns:cac="urn:dgpe:names:draft:codice:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:dgpe:names:draft:codice:schema:xsd:CommonBasicComponents-2">
-<entry><id>https://x/1</id><title>Servicio de asistente virtual basado en IA (LLM) para atención ciudadana</title><summary>Id licitación: 1/2026</summary>
+<entry><id>https://x/1</id><title>Servicio de asistente virtual basado en IA (LLM) para atención ciudadana</title><summary>Id licitación: CO-IA-21-003</summary>
 <cac-place-ext:ContractFolderStatus><cbc:ContractFolderID>1/2026</cbc:ContractFolderID><cbc-place-ext:ContractFolderStatusCode>ADJ</cbc-place-ext:ContractFolderStatusCode>
 <cac-place-ext:LocatedContractingParty><cac:Party><cac:PartyName><cbc:Name>Ayuntamiento de Ejemplo</cbc:Name></cac:PartyName></cac:Party></cac-place-ext:LocatedContractingParty>
 <cac:ProcurementProject><cac:BudgetAmount><cbc:TaxExclusiveAmount>100000</cbc:TaxExclusiveAmount></cac:BudgetAmount><cac:RequiredCommodityClassification><cbc:ItemClassificationCode>72212000</cbc:ItemClassificationCode></cac:RequiredCommodityClassification><cac:RealizedLocation><cbc:CountrySubentityCode>ES300</cbc:CountrySubentityCode></cac:RealizedLocation></cac:ProcurementProject>

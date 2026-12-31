@@ -18,7 +18,7 @@ TERMS_ANY_CASE = [
     "modelo de lenguaje", "modelos de lenguaje", "procesamiento del lenguaje natural", "visión artificial",
     "vision artificial", "analítica avanzada", "analitica avanzada",
 ]
-TERMS_CAPITALS = ["IA", "IAG", "LLM", "PLN"]
+TERMS_CAPITALS = ["IA", "IAG", "LLM"]   # "PLN" removed on 31/12/2026: it only matched file codes
 LETTERS = "A-Za-zÁÉÍÓÚÜÑáéíóúüñ"
 RE_ANY = re.compile("|".join(re.escape(t) for t in TERMS_ANY_CASE), re.IGNORECASE)
 RE_CAPS = re.compile(rf"(?<![{LETTERS}])({'|'.join(TERMS_CAPITALS)})(?![{LETTERS}])")
@@ -67,10 +67,19 @@ def _all(el, name):
     return [d.text.strip() for d in el.iter() if _local(d.tag) == name and (d.text or "").strip()]
 
 
+def _contracting_party(entry):
+    for d in entry.iter():
+        if _local(d.tag) == "LocatedContractingParty":
+            return _first(d, "Name")
+    return None
+
+
 def parse_entry(entry):
     title = _first(entry, "title")
     summary = _first(entry, "summary")
-    terms = sorted(set(matched_terms(title)) | set(matched_terms(summary)))
+    # Only the title is searched: the summary holds the file code ("Id licitación: CO-IA-21-003", "PLN0398"),
+    # which produced false positives in the run of 30/12/2026.
+    terms = matched_terms(title)
     cpv = _all(entry, "ItemClassificationCode")
     winners = []
     for tr in [d for d in entry.iter() if _local(d.tag) == "TenderResult"]:
@@ -97,7 +106,7 @@ def parse_entry(entry):
         "summary_text": (summary or "")[:500],
         "status_code": _first(entry, "ContractFolderStatusCode"),
         "folder_code": _first(entry, "ContractFolderID"),
-        "contracting_party_name": _first(entry, "PartyName"),
+        "contracting_party_name": _contracting_party(entry),
         "nuts_code": _first(entry, "CountrySubentityCode"),
         "cpv_codes": cpv,
         "it_services_cpv_flag": any(c.startswith("72") for c in cpv),

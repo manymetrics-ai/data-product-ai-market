@@ -130,6 +130,7 @@ def test_placsp_keywords_capitals_and_boundaries():
     assert placsp.matched_terms("REPARACIÓN DE LA VIA PÚBLICA Y DEL DÍA") == []
     assert placsp.matched_terms("Plataforma de Inteligencia Artificial generativa") == ["inteligencia artificial generativa"]
     assert placsp.matched_terms("la ia del proyecto") == []          # lower-case "ia" is not matched
+    assert placsp.matched_terms("Expediente 2026-PLN-1-PAS") == []      # PLN removed (file codes)
 
 
 def test_placsp_entry_winners_keep_only_legal_persons():
@@ -139,6 +140,7 @@ def test_placsp_entry_winners_keep_only_legal_persons():
     assert len(entries) == 2 and len(ai) == 1
     e = ai[0]
     assert e["it_services_cpv_flag"] and e["status_code"] == "ADJ" and e["budget_amt"] == "100000"
+    assert e["contracting_party_name"] == "Ayuntamiento de Ejemplo"
     company, person = e["winners"]
     assert company["entity_type_code"] == "company" and company["nif_code"] == "B12345678"
     assert company["winner_name"] == "EJEMPLO DATOS SL" and company["awarded_amt"] == "90000"
