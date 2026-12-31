@@ -128,7 +128,7 @@ TABLES = [
       ("lots_cnt", L, "Lots", True),
       ("it_services_cpv_files_cnt", L, "Files with an IT services CPV (72*)", False),
       ("budget_amt", D, "Budget without taxes, EUR, once per file", False),
-      ("awarded_amt", D, "Awarded amount, EUR, ADJ and RES only", False),
+      ("awarded_amt", D, "Awarded amount without taxes, EUR, ADJ and RES only, most advanced result of each lot (formalised over awarded)", False),
       ("partial_year_flag", B, "The year is still open", True)],
      [("awarded_only_when_awarded", "Awarded amounts only for ADJ and RES",
        "SELECT * FROM fct_ai_public_tenders_by_region WHERE awarded_amt IS NOT NULL AND status_code NOT IN ('ADJ', 'RES')")]),

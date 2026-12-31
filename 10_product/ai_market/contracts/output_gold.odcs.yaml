@@ -507,7 +507,7 @@ schema:
   - name: awarded_amt
     logicalType: number
     physicalType: double
-    description: Awarded amount, EUR, ADJ and RES only
+    description: Awarded amount without taxes, EUR, ADJ and RES only, most advanced result of each lot (formalised over awarded)
   - name: partial_year_flag
     logicalType: boolean
     physicalType: boolean

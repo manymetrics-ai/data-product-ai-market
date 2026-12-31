@@ -346,6 +346,11 @@ def stg_silver_placsp_ai_lots():
                 F.when(F.col("nuts_code").startswith("ESZZ"), F.lit("ESZZ")),
                 F.when(F.coalesce(F.trim("nuts_code"), F.lit("")) == "", F.lit("(empty)")),
                 F.col("nuts_code")))
+            # A lot can carry the award (result 8) and the formalised contract (9) with the same winner and amount:
+            # only the most advanced result counts (3 lots on 31/12/2026, about 1.3 M EUR counted twice).
+            .withColumn("current_result_flag", F.col("result_code").isNull() | (
+                F.col("result_code").cast("int") ==
+                F.max(F.col("result_code").cast("int")).over(Window.partitionBy("folder_key_code", "lot_code"))))
             .join(_ref("placsp_nuts_to_ine_ccaa.csv").select("nuts_prefix_code", "territory_group_code",
                                                               "territory_code"), "nuts_prefix_code", "left")
             .withColumn("territory_code", F.when(F.col("territory_code") != "", F.col("territory_code")))
@@ -441,7 +446,7 @@ def fct_ai_public_grants_by_region():
 @dlt.table(name="fct_ai_public_tenders_by_region",
            comment="C8: PLACSP tenders whose title mentions AI, by year, region of the place of execution (NUTS), "
                    "contracting body and status, counted once per file (expediente). Awarded amount only for ADJ and "
-                   "RES. Spain-wide tenders (ES) and those without territory are their own groups. Central bodies "
+                   "RES, from the most advanced result of each lot (formalised over awarded). Spain-wide tenders (ES) and those without territory are their own groups. Central bodies "
                    "often declare Madrid as the place of execution, so Madrid is inflated by state demand. Title-only "
                    "search: conservative lower bound. The current year is partial.",
            table_properties={"product": "ai_market", "layer": "gold"})
@@ -451,7 +456,8 @@ def fct_ai_public_tenders_by_region():
                           "contracting_party_name", "status_code")
              .agg(F.max("budget_amt").alias("budget_amt"),          # file-level value, repeated on every lot
                   F.countDistinct("lot_code").alias("lots_cnt"),
-                  F.sum(F.when(F.col("status_code").isin("ADJ", "RES"), F.col("awarded_amt"))).alias("awarded_amt"),
+                  F.sum(F.when(F.col("status_code").isin("ADJ", "RES") & F.col("current_result_flag"),
+                               F.col("awarded_amt"))).alias("awarded_amt"),
                   F.max(F.col("it_services_cpv_flag").cast("int")).alias("it_cpv_int")))
     return (files.groupBy("tender_year_code", "territory_group_code", "territory_code", "contracting_party_name",
                           "status_code")
