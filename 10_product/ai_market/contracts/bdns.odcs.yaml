@@ -95,7 +95,7 @@ schema:
   - name: administration_level_code
     logicalType: string
     physicalType: string
-    description: ESTATAL, AUTONOMICA, LOCAL or OTROS
+    description: ESTADO, AUTONOMICA, LOCAL or OTROS (BDNS nivel1)
   - name: administration_name
     logicalType: string
     physicalType: string

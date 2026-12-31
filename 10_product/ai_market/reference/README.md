@@ -11,3 +11,7 @@ Correspondence tables used by Silver (approved by the owner on 30/12/2026, note 
 Rules:
 - `source_classification_code` and `target_classification_code` state the classification version. Eurostat years after 2025 (NACE Rev. 2.1) go to quarantine until the official NACE Rev. 2.1 correspondence is loaded; it is not assumed to be one to one.
 - Silver compares the INE label of each code with the label stored here, after removing extra spaces, accents and case. A different label, or a code that is not here, sends the row to quarantine.
+| `placsp_nuts_to_ine_ccaa.csv` | 23 | First 4 characters of the PLACSP place-of-execution NUTS code (`ES3`, the NUTS 1 that only holds Madrid, as is) | INE region code; `ES` goes to `national_scope`, `ESZZ` and empty to `no_territory`, neither shared out (approved 31/12/2026) |
+| `bdns_administration_to_ine_ccaa.csv` | 26 | BDNS granting administration (`nivel1`, `nivel2`) | INE region code of the granting administration, not of the beneficiary. Regional governments by name, local bodies by province or island, universities by seat; every `ESTADO` row (`*`) goes to `central_government`, not shared out (approved 31/12/2026) |
+
+PLACSP and BDNS: a NUTS code or an administration that is not here sends the row to quarantine; a code is never left empty by mistake (only the non-regional groups above have no region code, on purpose).

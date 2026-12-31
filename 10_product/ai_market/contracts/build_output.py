@@ -94,6 +94,44 @@ TABLES = [
       ("gap_eu27_pct", D, "Spain minus EU27, percentage points", False),
       ("low_reliability_flag", B, "Eurostat flags the Spanish cell as low reliability", True)],
      []),
+    ("fct_ai_public_grants_by_region", "Public grants for AI projects by region of the granting administration (C7)",
+     "BDNS grants whose call title mentions AI. Region of the granting administration, not of the beneficiary; central "
+     "government is its own group. Title-only search: conservative lower bound. Natural persons are counted, never named. "
+     "Shown next to C3 with no ratio between them.",
+     "One row per grant year, territory group, region and administration level",
+     [("grant_year_code", S, "Year of the grant", True),
+      ("territory_group_code", S, "region, or central_government (not shared out)", True),
+      ("territory_code", S, "INE region code (01 to 19); empty for central_government", False),
+      ("territory_name", S, "Region label as published by INE", False),
+      ("administration_level_code", S, "BDNS level: AUTONOMICA, LOCAL, OTROS or ESTADO", True),
+      ("grants_cnt", L, "Grants", True),
+      ("calls_cnt", L, "Distinct calls", True),
+      ("companies_cnt", L, "Distinct companies among the beneficiaries", True),
+      ("natural_persons_cnt", L, "Grants to natural persons (dissociated)", True),
+      ("amount_amt", D, "Granted amount, EUR", False),
+      ("year_amount_share_pct", D, "Share of the year's amount", False),
+      ("partial_year_flag", B, "The year is still open", True)],
+     [("central_government_has_no_region", "Central government rows carry no region code",
+       "SELECT * FROM fct_ai_public_grants_by_region WHERE territory_group_code = 'central_government' AND territory_code IS NOT NULL")]),
+    ("fct_ai_public_tenders_by_region", "Public tenders for AI by region of the place of execution (C8)",
+     "PLACSP tenders whose title mentions AI, counted once per file. Region of the place of execution (NUTS); Spain-wide and "
+     "no-territory tenders are their own groups. Awarded amount only for ADJ and RES. Central bodies often declare Madrid, "
+     "so Madrid includes state demand. Title-only search: conservative lower bound.",
+     "One row per tender year, territory group, region, contracting body and status",
+     [("tender_year_code", S, "Year of the PLACSP month file of the latest version", True),
+      ("territory_group_code", S, "region, national_scope or no_territory", True),
+      ("territory_code", S, "INE region code (01 to 19); empty outside region", False),
+      ("territory_name", S, "Region label as published by INE", False),
+      ("contracting_party_name", S, "Contracting body", False),
+      ("status_code", S, "PUB, EV, ADJ, RES, PRE or ANUL", False),
+      ("files_cnt", L, "Files (expedientes)", True),
+      ("lots_cnt", L, "Lots", True),
+      ("it_services_cpv_files_cnt", L, "Files with an IT services CPV (72*)", False),
+      ("budget_amt", D, "Budget without taxes, EUR, once per file", False),
+      ("awarded_amt", D, "Awarded amount, EUR, ADJ and RES only", False),
+      ("partial_year_flag", B, "The year is still open", True)],
+     [("awarded_only_when_awarded", "Awarded amounts only for ADJ and RES",
+       "SELECT * FROM fct_ai_public_tenders_by_region WHERE awarded_amt IS NOT NULL AND status_code NOT IN ('ADJ', 'RES')")]),
 ]
 
 
@@ -107,7 +145,7 @@ def prop(n, t, d, req):
 
 schema = []
 for name, business, desc, gran, cols, rules in TABLES:
-    extra = [] if name == "fct_ai_use_spain_vs_eu27" else COMMON_EST
+    extra = [] if name in ("fct_ai_use_spain_vs_eu27", "fct_ai_public_grants_by_region", "fct_ai_public_tenders_by_region") else COMMON_EST
     obj = {"name": name, "physicalName": name, "physicalType": "table", "businessName": business,
            "description": desc, "dataGranularityDescription": gran,
            "properties": [prop(*c) for c in cols] + [prop(n, t, d, False) for n, t, d in extra]
@@ -121,10 +159,11 @@ contract = {
     "apiVersion": "v3.2.0", "kind": "DataContract", "id": "ai_market_output_gold", "name": "AI Market, Gold",
     "version": "1.0.0", "status": "active", "domain": "ai_adoption",
     "description": {
-        "purpose": "Estimates of companies using AI in Spain by size band, sector and region, and Spain against the EU27.",
+        "purpose": "Estimates of companies using AI in Spain by size band, sector and region, Spain against the EU27, and public grants and tenders for AI by region.",
         "usage": "Output contract of the Gold layer. Consumed by the Genie agent, the dashboard and the AgentOps pilot.",
         "limitations": "Estimates built from public aggregated statistics (INE DIRCE, INE ICT survey, Eurostat). INE and "
-                       "Eurostat figures are never combined in one figure. Cells with fewer than 100 companies or low "
+                       "Eurostat figures are never combined in one figure. Grants (BDNS) and tenders (PLACSP) are found by the "
+                       "title only, so they are a lower bound; natural persons are never named. Cells with fewer than 100 companies or low "
                        "reliability are flagged. Not an official statistic."},
     "tags": ["ai_market", "gold", "estimate"],
     "servers": [{"server": "dev", "type": "databricks", "host": "https://dbc-603e49c2-97a5.cloud.databricks.com",
@@ -136,14 +175,14 @@ contract = {
 }
 
 dims = [
-    ("d1_business_value", "met", "Ten crossings approved by the owner (C1 to C10); C1, C2, C3, C4 and C9 built"),
+    ("d1_business_value", "met", "Ten crossings approved by the owner (C1 to C10); C1, C2, C3, C4, C7, C8 and C9 built"),
     ("d2_ownership", "met", "Single owner manymetrics.ai in the card and every contract"),
     ("d3_data_architecture", "met", "Landing, Bronze with quarantine, Silver with correspondence checks, Gold; housekeeping keeps three good runs per source"),
     ("d4_data_quality", "met", "Source contract rules before Bronze; label check against correspondence tables; band-sum control; additive totals; non-significant and low-reliability flags"),
     ("d5_data_ai_governance", "partial", "Genie agent and AgentOps pilot pending (MAN-63)"),
     ("d6_metadata_semantics", "partial", "Shared glossary pinned; product terms pending"),
-    ("d7_contracts_interoperability", "met", "ODCS v3.2.0 contracts for five sources and the Gold output, validated in CI; classification version in every correspondence table"),
-    ("d8_security_privacy", "met", "Public aggregated data only, no personal data; HubSpot crossing (C10) kept private"),
+    ("d7_contracts_interoperability", "met", "ODCS v3.2.0 contracts for seven sources and the Gold output, validated in CI; classification version in every correspondence table"),
+    ("d8_security_privacy", "met", "Public data; BDNS natural persons dissociated before Bronze (contract rule); HubSpot crossing (C10) and the lead list kept private"),
     ("d9_operations_performance", "met", "Serverless job of three tasks, about 5 minutes; monthly schedule for annual sources"),
     ("ar_ai_readiness", "partial", "Gold facts ready; metric views and Genie verified questions pending"),
 ]
@@ -169,11 +208,13 @@ card = {
         "constraints": [
             {"constraint": "Never combine INE and Eurostat figures in one figure."},
             {"constraint": "Do not rank or quote alone cells flagged non-significant or low reliability; in C4 they keep their estimate so totals add up."},
-            {"constraint": "Say that company counts are estimates, not official statistics."}]},
+            {"constraint": "Say that company counts are estimates, not official statistics."},
+            {"constraint": "Grants (C7) and tenders (C8): never name natural persons; central government and Spain-wide groups are not shared out between regions; compare C7 with C8 only for the same year."}]},
     "inputPorts": [{"name": n, "version": "1.0.0", "contractId": c} for n, c in [
         ("eurostat_ai", "ai_market_source_eurostat_ai"), ("ine_dirce", "ai_market_source_ine_dirce"),
-        ("ine_eticce_ccaa", "ai_market_source_ine_eticce_ccaa"), ("ine_eticce_size", "ai_market_source_ine_eticce_size")]],
-    "outputPorts": [{"name": "gold", "description": "Gold facts C1, C2, C3, C4 and C9", "type": "tables",
+        ("ine_eticce_ccaa", "ai_market_source_ine_eticce_ccaa"), ("ine_eticce_size", "ai_market_source_ine_eticce_size"),
+        ("placsp", "ai_market_source_placsp"), ("bdns", "ai_market_source_bdns")]],
+    "outputPorts": [{"name": "gold", "description": "Gold facts C1, C2, C3, C4, C7, C8 and C9", "type": "tables",
                      "version": "1.0.0", "contractId": "ai_market_output_gold"}],
     "team": {"name": "manymetrics.ai"},
     "support": contract["support"],

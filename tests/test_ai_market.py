@@ -173,3 +173,26 @@ def test_bdns_rows_dissociate_natural_persons_and_keep_companies():
                           "convocatoria": "Ayudas para proyectos de IA"}, placsp)
     assert person["entity_type_code"] == "natural_person" and person["nif_code"] is None and person["beneficiary_name"] is None
     assert person["matched_terms"] == ["IA"]
+
+
+# ---------- C7 and C8 correspondence tables (approved 31/12/2026) ----------
+def test_placsp_nuts_table_covers_every_region_and_the_non_regional_groups():
+    rows = _ref("placsp_nuts_to_ine_ccaa.csv")
+    regions = {r["territory_code"] for r in rows if r["territory_group_code"] == "region"}
+    assert regions == {f"{i:02d}" for i in range(1, 20)}
+    by = {r["nuts_prefix_code"]: r for r in rows}
+    assert by["ES3"]["territory_code"] == "13" and by["ES30"]["territory_code"] == "13"
+    assert by["ES"]["territory_group_code"] == "national_scope" and by["ES"]["territory_code"] == ""
+    assert by["ESZZ"]["territory_group_code"] == by["(empty)"]["territory_group_code"] == "no_territory"
+    assert all(r["source_classification_code"] == "NUTS_2024" and r["target_classification_code"] == "INE_CCAA" for r in rows)
+
+
+def test_bdns_administration_table_levels_and_central_government():
+    rows = _ref("bdns_administration_to_ine_ccaa.csv")
+    assert len({(r["administration_level_code"], r["administration_name"]) for r in rows}) == len(rows) == 26
+    by = {(r["administration_level_code"], r["administration_name"]): r for r in rows}
+    assert by[("ESTADO", "*")]["territory_group_code"] == "central_government" and by[("ESTADO", "*")]["territory_code"] == ""
+    assert by[("LOCAL", "CABILDO INSULAR DE GRAN CANARIA")]["territory_code"] == "05"
+    assert by[("OTROS", "UNIVERSIDAD DE OVIEDO")]["territory_code"] == "03"
+    regions = [r for r in rows if r["territory_group_code"] == "region"]
+    assert all(r["territory_code"] in {f"{i:02d}" for i in range(1, 20)} for r in regions)

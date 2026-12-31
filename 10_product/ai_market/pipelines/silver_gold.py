@@ -1,4 +1,4 @@
-"""Silver and Gold of AI Market (step 3 of the plan; crossings C1, C2, C3 and C9, approved on 30/12/2026).
+"""Silver and Gold of AI Market (crossings C1 to C4 and C9 approved on 30/12/2026; C7 and C8 on 31/12/2026).
 
 Silver: Bronze rows with the approved correspondence tables (reference/) and their controls.
 Gold: the crossings. Every estimate says what it assumes; INE and Eurostat figures are never combined in one figure.
@@ -318,11 +318,9 @@ def fct_ai_companies_by_region_size():
 
 # ---------------- Step 4: PLACSP and BDNS (approved 30 and 31/12/2026) ----------------
 
-@dlt.table(comment="PLACSP AI-related tenders, one row per file (expediente) and lot, latest version. Lot is empty "
-                   "when the tender has no lot results. Winners: legal persons only. Title-only search, so counts are "
-                   "a conservative lower bound.",
-           table_properties={"product": "ai_market", "layer": "silver"})
-def silver_placsp_ai_lots():
+@dlt.view(comment="PLACSP lots, latest version, with the region of the place of execution")
+@dlt.expect("nuts_in_reference", "quarantine_reason_name IS NULL")
+def stg_silver_placsp_ai_lots():
     b = dlt.read("bronze_placsp_ai_tenders")
     x = (b.withColumn("w", F.explode_outer("winners"))
          .withColumn("lot_code", F.coalesce(F.col("w.lot_code"), F.lit("")))
@@ -337,14 +335,126 @@ def silver_placsp_ai_lots():
                     F.col("w.winner_name").alias("winner_name"),
                     F.col("w.awarded_amt").cast("double").alias("awarded_amt"),
                     F.col("w.result_code").alias("result_code"), "matched_terms", "rule_version", "month_code",
-                    "updated_at", "source_url", "citation_name", "licence_name", "extracted_at"))
+                    "updated_at", "source_url", "citation_name", "licence_name", "extracted_at")
+            .withColumn("nuts_prefix_code", F.coalesce(
+                F.when(F.col("nuts_code").rlike("^ES[0-9]{2}"), F.substring("nuts_code", 1, 4)),
+                F.when(F.col("nuts_code").rlike("^ES([0-9]|ZZ)$"), F.col("nuts_code")),
+                F.when(F.col("nuts_code").startswith("ESZZ"), F.lit("ESZZ")),
+                F.when(F.coalesce(F.trim("nuts_code"), F.lit("")) == "", F.lit("(empty)")),
+                F.col("nuts_code")))
+            .join(_ref("placsp_nuts_to_ine_ccaa.csv").select("nuts_prefix_code", "territory_group_code",
+                                                              "territory_code"), "nuts_prefix_code", "left")
+            .withColumn("territory_code", F.when(F.col("territory_code") != "", F.col("territory_code")))
+            .withColumn("quarantine_reason_name",
+                        F.when(F.col("territory_group_code").isNull(), F.lit("nuts_not_in_reference"))))
 
 
-@dlt.table(comment="BDNS AI-related grants, one row per grant. Natural persons without name or ID. The location is the "
-                   "granting administration, not the beneficiary.",
+@dlt.table(comment="PLACSP AI-related tenders, one row per file (expediente) and lot, latest version. Lot is empty "
+                   "when the tender has no lot results. Winners: legal persons only. Title-only search, so counts are "
+                   "a conservative lower bound. Region = place of execution (NUTS), approved 31/12/2026.",
            table_properties={"product": "ai_market", "layer": "silver"})
-def silver_bdns_ai_grants():
+def silver_placsp_ai_lots():
+    return dlt.read("stg_silver_placsp_ai_lots").where(F.col("quarantine_reason_name").isNull()) \
+        .drop("quarantine_reason_name")
+
+
+@dlt.table(comment="PLACSP lots whose NUTS code is not in the correspondence table",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_placsp_ai_lots():
+    return dlt.read("stg_silver_placsp_ai_lots").where(F.col("quarantine_reason_name").isNotNull())
+
+
+@dlt.view(comment="BDNS grants, one row per grant, with the region of the granting administration")
+@dlt.expect("administration_in_reference", "quarantine_reason_name IS NULL")
+def stg_silver_bdns_ai_grants():
     b = dlt.read("bronze_bdns_ai_grants")
     latest = Window.partitionBy("grant_id").orderBy(F.col("published_date").desc_nulls_last())
+    ref = _ref("bdns_administration_to_ine_ccaa.csv")
+    by_name = ref.where(F.col("administration_name") != "*").select(
+        "administration_level_code", norm("administration_name").alias("adm_key"),
+        F.col("territory_group_code").alias("g1"), F.col("territory_code").alias("t1"))
+    by_level = ref.where(F.col("administration_name") == "*").select(
+        "administration_level_code", F.col("territory_group_code").alias("g2"), F.col("territory_code").alias("t2"))
     return (b.withColumn("_rn", F.row_number().over(latest)).where(F.col("_rn") == 1).drop("_rn", "source_file_name")
-            .withColumn("grant_date", F.to_date("grant_date")).withColumn("published_date", F.to_date("published_date")))
+            .withColumn("grant_date", F.to_date("grant_date")).withColumn("published_date", F.to_date("published_date"))
+            .withColumn("adm_key", norm("administration_name"))
+            .join(by_name, ["administration_level_code", "adm_key"], "left")
+            .join(by_level, "administration_level_code", "left")
+            .withColumn("territory_group_code", F.coalesce("g1", "g2"))
+            .withColumn("territory_code", F.when(F.coalesce("t1", "t2") != "", F.coalesce("t1", "t2")))
+            .drop("adm_key", "g1", "g2", "t1", "t2")
+            .withColumn("quarantine_reason_name",
+                        F.when(F.col("territory_group_code").isNull(), F.lit("administration_not_in_reference"))))
+
+
+@dlt.table(comment="BDNS AI-related grants, one row per grant. Natural persons without name or ID. The region is that "
+                   "of the granting administration, not of the beneficiary (approved 31/12/2026).",
+           table_properties={"product": "ai_market", "layer": "silver"})
+def silver_bdns_ai_grants():
+    return dlt.read("stg_silver_bdns_ai_grants").where(F.col("quarantine_reason_name").isNull()) \
+        .drop("quarantine_reason_name")
+
+
+@dlt.table(comment="BDNS grants whose granting administration is not in the correspondence table",
+           table_properties={"product": "ai_market", "layer": "quarantine"})
+def quarantine_silver_bdns_ai_grants():
+    return dlt.read("stg_silver_bdns_ai_grants").where(F.col("quarantine_reason_name").isNotNull())
+
+
+# ---------------- Gold C7 and C8 (approved 31/12/2026) ----------------
+
+def _territory_names():
+    return _ref("eticce_territory_to_ine.csv").select("territory_code", "territory_name")
+
+
+CURRENT_YEAR = F.year(F.current_date()).cast("string")
+
+
+@dlt.table(name="fct_ai_public_grants_by_region",
+           comment="C7: BDNS grants whose call title mentions AI, by year, region of the granting administration and "
+                   "administration level. Central government (ESTADO) is its own group and is not shared out between "
+                   "regions. The BDNS searches the call title only, so grants whose AI mention is only in the "
+                   "regulatory bases are missing: conservative lower bound. The current year is partial. Shown next "
+                   "to C3 without any ratio between them. Origen de los datos: Intervención General de la "
+                   "Administración del Estado.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_public_grants_by_region():
+    g = dlt.read("silver_bdns_ai_grants").withColumn("grant_year_code", F.year("grant_date").cast("string"))
+    out = (g.groupBy("grant_year_code", "territory_group_code", "territory_code", "administration_level_code")
+           .agg(F.count("*").alias("grants_cnt"), F.countDistinct("call_id").alias("calls_cnt"),
+                F.countDistinct(F.when(F.col("entity_type_code") == "company", F.col("nif_code"))).alias("companies_cnt"),
+                F.sum(F.when(F.col("entity_type_code") == "natural_person", 1).otherwise(0)).alias("natural_persons_cnt"),
+                F.round(F.sum("amount_amt"), 2).alias("amount_amt")))
+    year_total = Window.partitionBy("grant_year_code")
+    return (out.join(_territory_names(), "territory_code", "left")
+            .withColumn("year_amount_share_pct",
+                        F.round(F.col("amount_amt") / F.sum("amount_amt").over(year_total) * 100, 2))
+            .withColumn("partial_year_flag", F.col("grant_year_code") == CURRENT_YEAR)
+            .withColumn("source_citation_name", F.lit("Origen de los datos: Intervención General de la "
+                                                      "Administración del Estado (BDNS); elaboración de manymetrics.ai")))
+
+
+@dlt.table(name="fct_ai_public_tenders_by_region",
+           comment="C8: PLACSP tenders whose title mentions AI, by year, region of the place of execution (NUTS), "
+                   "contracting body and status, counted once per file (expediente). Awarded amount only for ADJ and "
+                   "RES. Spain-wide tenders (ES) and those without territory are their own groups. Central bodies "
+                   "often declare Madrid as the place of execution, so Madrid is inflated by state demand. Title-only "
+                   "search: conservative lower bound. The current year is partial.",
+           table_properties={"product": "ai_market", "layer": "gold"})
+def fct_ai_public_tenders_by_region():
+    lots = dlt.read("silver_placsp_ai_lots").withColumn("tender_year_code", F.substring("month_code", 1, 4))
+    files = (lots.groupBy("tender_year_code", "folder_key_code", "territory_group_code", "territory_code",
+                          "contracting_party_name", "status_code")
+             .agg(F.max("budget_amt").alias("budget_amt"),          # file-level value, repeated on every lot
+                  F.countDistinct("lot_code").alias("lots_cnt"),
+                  F.sum(F.when(F.col("status_code").isin("ADJ", "RES"), F.col("awarded_amt"))).alias("awarded_amt"),
+                  F.max(F.col("it_services_cpv_flag").cast("int")).alias("it_cpv_int")))
+    return (files.groupBy("tender_year_code", "territory_group_code", "territory_code", "contracting_party_name",
+                          "status_code")
+            .agg(F.count("*").alias("files_cnt"), F.sum("lots_cnt").alias("lots_cnt"),
+                 F.sum("it_cpv_int").alias("it_services_cpv_files_cnt"),
+                 F.round(F.sum("budget_amt"), 2).alias("budget_amt"), F.round(F.sum("awarded_amt"), 2).alias("awarded_amt"))
+            .join(_territory_names(), "territory_code", "left")
+            .withColumn("partial_year_flag", F.col("tender_year_code") == CURRENT_YEAR)
+            .withColumn("source_citation_name", F.lit("Fuente: Plataforma de Contratación del Sector Público; "
+                                                      "elaboración de manymetrics.ai")))

@@ -12,7 +12,8 @@ description:
   usage: Query the Gold facts or the Genie agent. Name the source and period next to every figure and say that counts are
     estimates.
   limitations: Estimates built from public aggregated statistics (INE DIRCE, INE ICT survey, Eurostat). INE and Eurostat figures
-    are never combined in one figure. Cells with fewer than 100 companies or low reliability are flagged. Not an official
+    are never combined in one figure. Grants (BDNS) and tenders (PLACSP) are found by the title only, so they are a lower
+    bound; natural persons are never named. Cells with fewer than 100 companies or low reliability are flagged. Not an official
     statistic.
 tags:
 - ai_market
@@ -34,6 +35,8 @@ context:
   - constraint: Do not rank or quote alone cells flagged non-significant or low reliability; in C4 they keep their estimate
       so totals add up.
   - constraint: Say that company counts are estimates, not official statistics.
+  - constraint: 'Grants (C7) and tenders (C8): never name natural persons; central government and Spain-wide groups are not
+      shared out between regions; compare C7 with C8 only for the same year.'
 inputPorts:
 - name: eurostat_ai
   version: 1.0.0
@@ -47,9 +50,15 @@ inputPorts:
 - name: ine_eticce_size
   version: 1.0.0
   contractId: ai_market_source_ine_eticce_size
+- name: placsp
+  version: 1.0.0
+  contractId: ai_market_source_placsp
+- name: bdns
+  version: 1.0.0
+  contractId: ai_market_source_bdns
 outputPorts:
 - name: gold
-  description: Gold facts C1, C2, C3, C4 and C9
+  description: Gold facts C1, C2, C3, C4, C7, C8 and C9
   type: tables
   version: 1.0.0
   contractId: ai_market_output_gold
@@ -62,7 +71,7 @@ customProperties:
 - property: d1_business_value
   value:
     status: met
-    evidence: Ten crossings approved by the owner (C1 to C10); C1, C2, C3, C4 and C9 built
+    evidence: Ten crossings approved by the owner (C1 to C10); C1, C2, C3, C4, C7, C8 and C9 built
 - property: d2_ownership
   value:
     status: met
@@ -88,12 +97,13 @@ customProperties:
 - property: d7_contracts_interoperability
   value:
     status: met
-    evidence: ODCS v3.2.0 contracts for five sources and the Gold output, validated in CI; classification version in every
+    evidence: ODCS v3.2.0 contracts for seven sources and the Gold output, validated in CI; classification version in every
       correspondence table
 - property: d8_security_privacy
   value:
     status: met
-    evidence: Public aggregated data only, no personal data; HubSpot crossing (C10) kept private
+    evidence: Public data; BDNS natural persons dissociated before Bronze (contract rule); HubSpot crossing (C10) and the
+      lead list kept private
 - property: d9_operations_performance
   value:
     status: met

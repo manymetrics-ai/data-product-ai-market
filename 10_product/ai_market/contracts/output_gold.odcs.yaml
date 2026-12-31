@@ -7,10 +7,12 @@ version: 1.0.0
 status: active
 domain: ai_adoption
 description:
-  purpose: Estimates of companies using AI in Spain by size band, sector and region, and Spain against the EU27.
+  purpose: Estimates of companies using AI in Spain by size band, sector and region, Spain against the EU27, and public grants
+    and tenders for AI by region.
   usage: Output contract of the Gold layer. Consumed by the Genie agent, the dashboard and the AgentOps pilot.
   limitations: Estimates built from public aggregated statistics (INE DIRCE, INE ICT survey, Eurostat). INE and Eurostat figures
-    are never combined in one figure. Cells with fewer than 100 companies or low reliability are flagged. Not an official
+    are never combined in one figure. Grants (BDNS) and tenders (PLACSP) are found by the title only, so they are a lower
+    bound; natural persons are never named. Cells with fewer than 100 companies or low reliability are flagged. Not an official
     statistic.
 tags:
 - ai_market
@@ -370,6 +372,160 @@ schema:
     logicalType: string
     physicalType: string
     description: Citation to show next to every figure
+- name: fct_ai_public_grants_by_region
+  physicalName: fct_ai_public_grants_by_region
+  physicalType: table
+  businessName: Public grants for AI projects by region of the granting administration (C7)
+  description: 'BDNS grants whose call title mentions AI. Region of the granting administration, not of the beneficiary; central
+    government is its own group. Title-only search: conservative lower bound. Natural persons are counted, never named. Shown
+    next to C3 with no ratio between them.'
+  dataGranularityDescription: One row per grant year, territory group, region and administration level
+  properties:
+  - name: grant_year_code
+    logicalType: string
+    physicalType: string
+    description: Year of the grant
+    required: true
+  - name: territory_group_code
+    logicalType: string
+    physicalType: string
+    description: region, or central_government (not shared out)
+    required: true
+  - name: territory_code
+    logicalType: string
+    physicalType: string
+    description: INE region code (01 to 19); empty for central_government
+  - name: territory_name
+    logicalType: string
+    physicalType: string
+    description: Region label as published by INE
+  - name: administration_level_code
+    logicalType: string
+    physicalType: string
+    description: 'BDNS level: AUTONOMICA, LOCAL, OTROS or ESTADO'
+    required: true
+  - name: grants_cnt
+    logicalType: integer
+    physicalType: long
+    description: Grants
+    required: true
+  - name: calls_cnt
+    logicalType: integer
+    physicalType: long
+    description: Distinct calls
+    required: true
+  - name: companies_cnt
+    logicalType: integer
+    physicalType: long
+    description: Distinct companies among the beneficiaries
+    required: true
+  - name: natural_persons_cnt
+    logicalType: integer
+    physicalType: long
+    description: Grants to natural persons (dissociated)
+    required: true
+  - name: amount_amt
+    logicalType: number
+    physicalType: double
+    description: Granted amount, EUR
+  - name: year_amount_share_pct
+    logicalType: number
+    physicalType: double
+    description: Share of the year's amount
+  - name: partial_year_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: The year is still open
+    required: true
+  - name: source_citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation to show next to every figure
+  quality:
+  - name: central_government_has_no_region
+    description: Central government rows carry no region code
+    type: sql
+    dimension: consistency
+    severity: error
+    businessImpact: operational
+    query: SELECT * FROM fct_ai_public_grants_by_region WHERE territory_group_code = 'central_government' AND territory_code
+      IS NOT NULL
+    mustBe: 0
+- name: fct_ai_public_tenders_by_region
+  physicalName: fct_ai_public_tenders_by_region
+  physicalType: table
+  businessName: Public tenders for AI by region of the place of execution (C8)
+  description: 'PLACSP tenders whose title mentions AI, counted once per file. Region of the place of execution (NUTS); Spain-wide
+    and no-territory tenders are their own groups. Awarded amount only for ADJ and RES. Central bodies often declare Madrid,
+    so Madrid includes state demand. Title-only search: conservative lower bound.'
+  dataGranularityDescription: One row per tender year, territory group, region, contracting body and status
+  properties:
+  - name: tender_year_code
+    logicalType: string
+    physicalType: string
+    description: Year of the PLACSP month file of the latest version
+    required: true
+  - name: territory_group_code
+    logicalType: string
+    physicalType: string
+    description: region, national_scope or no_territory
+    required: true
+  - name: territory_code
+    logicalType: string
+    physicalType: string
+    description: INE region code (01 to 19); empty outside region
+  - name: territory_name
+    logicalType: string
+    physicalType: string
+    description: Region label as published by INE
+  - name: contracting_party_name
+    logicalType: string
+    physicalType: string
+    description: Contracting body
+  - name: status_code
+    logicalType: string
+    physicalType: string
+    description: PUB, EV, ADJ, RES, PRE or ANUL
+  - name: files_cnt
+    logicalType: integer
+    physicalType: long
+    description: Files (expedientes)
+    required: true
+  - name: lots_cnt
+    logicalType: integer
+    physicalType: long
+    description: Lots
+    required: true
+  - name: it_services_cpv_files_cnt
+    logicalType: integer
+    physicalType: long
+    description: Files with an IT services CPV (72*)
+  - name: budget_amt
+    logicalType: number
+    physicalType: double
+    description: Budget without taxes, EUR, once per file
+  - name: awarded_amt
+    logicalType: number
+    physicalType: double
+    description: Awarded amount, EUR, ADJ and RES only
+  - name: partial_year_flag
+    logicalType: boolean
+    physicalType: boolean
+    description: The year is still open
+    required: true
+  - name: source_citation_name
+    logicalType: string
+    physicalType: string
+    description: Citation to show next to every figure
+  quality:
+  - name: awarded_only_when_awarded
+    description: Awarded amounts only for ADJ and RES
+    type: sql
+    dimension: consistency
+    severity: error
+    businessImpact: operational
+    query: SELECT * FROM fct_ai_public_tenders_by_region WHERE awarded_amt IS NOT NULL AND status_code NOT IN ('ADJ', 'RES')
+    mustBe: 0
 team:
   name: manymetrics.ai
   members:
