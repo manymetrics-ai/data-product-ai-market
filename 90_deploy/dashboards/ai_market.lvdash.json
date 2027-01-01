@@ -93,16 +93,6 @@
       ]
     },
     {
-      "name": "ds_region_size",
-      "displayName": "INE, estimación por comunidad y tamaño (sin celdas no significativas)",
-      "queryLines": [
-        "SELECT territory_name,\n",
-        "  CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' ELSE 'Grande (250 o más)' END AS size_name,\n",
-        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
-        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag AND size_emp_code <> 'GE10' GROUP BY ALL\n"
-      ]
-    },
-    {
       "name": "ds_grants_year",
       "displayName": "BDNS, importe concedido por año, Estado y comunidades",
       "queryLines": [
@@ -155,6 +145,27 @@
         "  MEASURE(companies_cnt) AS companies_cnt\n",
         "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL\n",
         "ORDER BY companies_cnt DESC, call_name LIMIT 10\n"
+      ]
+    },
+    {
+      "name": "ds_p2_hero",
+      "displayName": "Cifras principales de la página 2: sector y comunidad con más uso de IA",
+      "queryLines": [
+        "SELECT\n",
+        "  (SELECT MAX(es_ai_use_pct) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector\n",
+        "    WHERE nace_eurostat_code = 'J62_J63' AND year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector)) AS top_sector_pct,\n",
+        "  (SELECT MAX(ai_use_pct) FROM workspace.data_product_ai_market.fct_ai_companies_by_region WHERE territory_code = '09') AS top_region_pct\n"
+      ]
+    },
+    {
+      "name": "ds_p3_hero",
+      "displayName": "Cifras principales de la página 3: ayudas del Estado y licitaciones en Madrid, último año",
+      "queryLines": [
+        "SELECT\n",
+        "  (SELECT ROUND(SUM(amount_amt) / 1e6, 2) FROM workspace.data_product_ai_market.fct_ai_public_grants_by_region\n",
+        "    WHERE territory_group_code = 'central_government' AND grant_year_code = (SELECT MAX(grant_year_code) FROM workspace.data_product_ai_market.fct_ai_public_grants_by_region)) AS central_grants_m,\n",
+        "  (SELECT SUM(files_cnt) FROM workspace.data_product_ai_market.fct_ai_public_tenders_by_region\n",
+        "    WHERE territory_code = '13' AND tender_year_code = (SELECT MAX(tender_year_code) FROM workspace.data_product_ai_market.fct_ai_public_tenders_by_region)) AS madrid_files_cnt\n"
       ]
     }
   ],
@@ -519,13 +530,111 @@
         {
           "widget": {
             "name": "t21",
-            "textbox_spec": "# Dónde se concentra el uso de IA: sectores y comunidades\nSectores según Eurostat (2025); comunidades según el INE (primer trimestre de 2026). Son fuentes distintas y no se mezclan en un mismo gráfico"
+            "textbox_spec": "# La IA se concentra en los servicios digitales y profesionales, y en Cataluña y Madrid\nSectores según Eurostat (2025); comunidades según el INE (primer trimestre de 2026). Son fuentes distintas y no se mezclan en un mismo gráfico"
           },
           "position": {
             "x": 0,
             "y": 0,
             "width": 6,
             "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c27",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_p2_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "top_sector_pct",
+                      "expression": "`top_sector_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "top_sector_pct",
+                  "displayName": "Programación y servicios de información (%)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sector con más uso: programación y servicios de información (%)",
+                "showDescription": true,
+                "description": "Eurostat, 2025. Empresas de 10 o más empleados"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c28",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_p2_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "top_region_pct",
+                      "expression": "`top_region_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "top_region_pct",
+                  "displayName": "Cataluña (%)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Comunidad con más uso: Cataluña (%)",
+                "showDescription": true,
+                "description": "INE, primer trimestre de 2026. No se compara con la cifra de Eurostat"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
           }
         },
         {
@@ -609,7 +718,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 5,
             "width": 6,
             "height": 9
           }
@@ -621,7 +730,7 @@
           },
           "position": {
             "x": 0,
-            "y": 11,
+            "y": 14,
             "width": 6,
             "height": 1
           }
@@ -707,108 +816,31 @@
           },
           "position": {
             "x": 0,
-            "y": 12,
-            "width": 3,
+            "y": 15,
+            "width": 6,
             "height": 9
           }
         },
         {
           "widget": {
-            "name": "w25",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "ds_region_size",
-                  "disaggregated": false,
-                  "fields": [
-                    {
-                      "name": "sum(ai_use_pct)",
-                      "expression": "SUM(`ai_use_pct`)"
-                    },
-                    {
-                      "name": "size_name",
-                      "expression": "`size_name`"
-                    },
-                    {
-                      "name": "territory_name",
-                      "expression": "`territory_name`"
-                    }
-                  ]
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "heatmap",
-              "data": {
-                "queryName": "main_query"
-              },
-              "encodings": {
-                "x": {
-                  "fieldName": "size_name",
-                  "scale": {
-                    "type": "categorical",
-                    "sort": {
-                      "by": "natural-order-reversed"
-                    }
-                  },
-                  "displayName": "Tamaño",
-                  "axis": {
-                    "title": "Tamaño"
-                  }
-                },
-                "y": {
-                  "fieldName": "territory_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Comunidad",
-                  "axis": {
-                    "title": "Comunidad"
-                  }
-                },
-                "color": {
-                  "fieldName": "sum(ai_use_pct)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "%",
-                  "format": {
-                    "type": "number-plain",
-                    "decimalPlaces": {
-                      "type": "exact",
-                      "places": 2
-                    }
-                  }
-                },
-                "label": {
-                  "show": true
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Por comunidad y tamaño, estimación (%)",
-                "showDescription": true,
-                "description": "Reparte el % del INE de cada comunidad según la diferencia por tamaño de España; por eso la proporción entre tamaños es la misma en todas. Celda en blanco: menos de 100 empresas"
-              }
-            }
+            "name": "t29",
+            "textbox_spec": "**Qué significa.** Las empresas de programación y de publicidad y estudios de mercado ya usan IA entre 2,5 y 3 veces más que la media de España (20,27 %, Eurostat). En la construcción, el comercio minorista y buena parte de la industria el uso está entre el 11 y el 17 %: ahí está el mayor recorrido. Por territorio, Cataluña, Madrid, Navarra, Ceuta y la Comunitat Valenciana superan la media de España (33,6 %, INE)."
           },
           "position": {
-            "x": 3,
-            "y": 12,
-            "width": 3,
-            "height": 9
+            "x": 0,
+            "y": 24,
+            "width": 6,
+            "height": 1
           }
         },
         {
           "widget": {
             "name": "t26",
-            "textbox_spec": "Fuente: INE, Encuesta sobre el uso de TIC y del comercio electrónico en las empresas, primer trimestre de 2026 (CC BY 4.0). La tabla por comunidad y tamaño es una estimación de manymetrics.ai ajustada a las cifras publicadas."
+            "textbox_spec": "Fuente: INE, Encuesta sobre el uso de TIC y del comercio electrónico en las empresas, primer trimestre de 2026 (CC BY 4.0). Estadísticas públicas agregadas; no es una estadística oficial. Prototipo de manymetrics.ai."
           },
           "position": {
             "x": 0,
-            "y": 21,
+            "y": 25,
             "width": 6,
             "height": 1
           }
@@ -823,13 +855,111 @@
         {
           "widget": {
             "name": "t31",
-            "textbox_spec": "# El dinero público para IA: quién lo concede y dónde se contrata\nSubvenciones (BDNS) y licitaciones (PLACSP) cuyo título menciona la inteligencia artificial"
+            "textbox_spec": "# El Estado concentra las ayudas para IA y Madrid, las licitaciones\nSubvenciones (BDNS) y licitaciones (PLACSP) cuyo título menciona la inteligencia artificial"
           },
           "position": {
             "x": 0,
             "y": 0,
             "width": 6,
             "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c39",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_p3_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "central_grants_m",
+                      "expression": "`central_grants_m`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "central_grants_m",
+                  "displayName": "Ayudas del Estado, último año (M€)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ayudas para IA concedidas por el Estado, último año (millones de €)",
+                "showDescription": true,
+                "description": "BDNS, 2026. El 95,5 % de lo publicado ese año"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c40",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_p3_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "madrid_files_cnt",
+                      "expression": "`madrid_files_cnt`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "madrid_files_cnt",
+                  "displayName": "Licitaciones de IA en Madrid, último año",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Licitaciones de IA en Madrid, último año (expedientes)",
+                "showDescription": true,
+                "description": "PLACSP, 2026. Incluye organismos estatales con sede en Madrid"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
           }
         },
         {
@@ -910,7 +1040,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 5,
             "width": 3,
             "height": 7
           }
@@ -985,7 +1115,7 @@
           },
           "position": {
             "x": 3,
-            "y": 2,
+            "y": 5,
             "width": 3,
             "height": 7
           }
@@ -1060,7 +1190,7 @@
           },
           "position": {
             "x": 0,
-            "y": 9,
+            "y": 12,
             "width": 3,
             "height": 8
           }
@@ -1135,9 +1265,21 @@
           },
           "position": {
             "x": 3,
-            "y": 9,
+            "y": 12,
             "width": 3,
             "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "t38",
+            "textbox_spec": "**Qué significa.** En 2026 el Estado concedió 171,07 M€ en ayudas para IA, el 95,5 % de lo publicado ese año; las comunidades, 7,98 M€. Varios programas se repiten de un año a otro (Red.es, País Vasco, Madrid), así que conviene preparar el proyecto antes de que abra la convocatoria. En licitaciones, Madrid reúne 144 de los 409 expedientes de 2026."
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 6,
+            "height": 1
           }
         },
         {
@@ -1147,7 +1289,7 @@
           },
           "position": {
             "x": 0,
-            "y": 17,
+            "y": 21,
             "width": 6,
             "height": 1
           }
@@ -1159,7 +1301,7 @@
           },
           "position": {
             "x": 0,
-            "y": 18,
+            "y": 22,
             "width": 6,
             "height": 1
           }
