@@ -94,18 +94,12 @@
     },
     {
       "name": "ds_region_size",
-      "displayName": "INE, estimación por comunidad y tamaño, una columna por tamaño (sin celdas no significativas)",
+      "displayName": "INE, estimación por comunidad y tamaño (sin celdas no significativas)",
       "queryLines": [
         "SELECT territory_name,\n",
-        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = '10-49' THEN pct END), 2), '.', ','), '') AS small_pct_txt,\n",
-        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = '50-249' THEN pct END), 2), '.', ','), '') AS medium_pct_txt,\n",
-        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = 'GE250' THEN pct END), 2), '.', ','), '') AS large_pct_txt\n",
-        "FROM (\n",
-        "  SELECT territory_name, size_emp_code, MEASURE(ai_use_pct) AS pct\n",
-        "  FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n",
-        ")\n",
-        "GROUP BY territory_name\n",
-        "ORDER BY MAX(CASE WHEN size_emp_code = '10-49' THEN pct END) DESC\n"
+        "  CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' ELSE 'Grande (250 o más)' END AS size_name,\n",
+        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag AND size_emp_code <> 'GE10' GROUP BY ALL\n"
       ]
     },
     {
@@ -161,16 +155,6 @@
         "  MEASURE(companies_cnt) AS companies_cnt\n",
         "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL\n",
         "ORDER BY companies_cnt DESC, call_name LIMIT 10\n"
-      ]
-    },
-    {
-      "name": "ds_region_size_long",
-      "displayName": "INE, estimación por comunidad y tamaño, formato largo (para el mapa de calor)",
-      "queryLines": [
-        "SELECT territory_name,\n",
-        "  CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' ELSE 'Grande (250 o más)' END AS size_name,\n",
-        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
-        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag AND size_emp_code <> 'GE10' GROUP BY ALL\n"
       ]
     }
   ],
@@ -736,150 +720,77 @@
                 "name": "main_query",
                 "query": {
                   "datasetName": "ds_region_size",
-                  "disaggregated": true,
+                  "disaggregated": false,
                   "fields": [
+                    {
+                      "name": "sum(ai_use_pct)",
+                      "expression": "SUM(`ai_use_pct`)"
+                    },
+                    {
+                      "name": "size_name",
+                      "expression": "`size_name`"
+                    },
                     {
                       "name": "territory_name",
                       "expression": "`territory_name`"
-                    },
-                    {
-                      "name": "small_pct_txt",
-                      "expression": "`small_pct_txt`"
-                    },
-                    {
-                      "name": "medium_pct_txt",
-                      "expression": "`medium_pct_txt`"
-                    },
-                    {
-                      "name": "large_pct_txt",
-                      "expression": "`large_pct_txt`"
                     }
                   ]
                 }
               }
             ],
             "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "condensed": true,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "withRowNumber": false,
+              "version": 3,
+              "widgetType": "heatmap",
+              "data": {
+                "queryName": "main_query"
+              },
               "encodings": {
-                "columns": [
-                  {
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "allowSearch": false,
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "displayAs": "string",
-                    "fieldName": "territory_name",
-                    "highlightLinks": false,
-                    "imageHeight": "",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "linkOpenInNewTab": true,
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "order": 100000,
-                    "preserveWhitespace": false,
-                    "title": "Comunidad",
-                    "type": "string",
-                    "useMonospaceFont": false,
-                    "visible": true
+                "x": {
+                  "fieldName": "size_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order-reversed"
+                    }
                   },
-                  {
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "allowSearch": false,
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "displayAs": "string",
-                    "fieldName": "small_pct_txt",
-                    "highlightLinks": false,
-                    "imageHeight": "",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "linkOpenInNewTab": true,
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "order": 100001,
-                    "preserveWhitespace": false,
-                    "title": "Pequeña, 10 a 49 (%)",
-                    "type": "string",
-                    "useMonospaceFont": false,
-                    "visible": true
-                  },
-                  {
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "allowSearch": false,
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "displayAs": "string",
-                    "fieldName": "medium_pct_txt",
-                    "highlightLinks": false,
-                    "imageHeight": "",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "linkOpenInNewTab": true,
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "order": 100002,
-                    "preserveWhitespace": false,
-                    "title": "Mediana, 50 a 249 (%)",
-                    "type": "string",
-                    "useMonospaceFont": false,
-                    "visible": true
-                  },
-                  {
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "allowSearch": false,
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "displayAs": "string",
-                    "fieldName": "large_pct_txt",
-                    "highlightLinks": false,
-                    "imageHeight": "",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "linkOpenInNewTab": true,
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "order": 100003,
-                    "preserveWhitespace": false,
-                    "title": "Grande, 250 o más (%)",
-                    "type": "string",
-                    "useMonospaceFont": false,
-                    "visible": true
+                  "displayName": "Tamaño",
+                  "axis": {
+                    "title": "Tamaño"
                   }
-                ]
+                },
+                "y": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
+                "color": {
+                  "fieldName": "sum(ai_use_pct)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Por comunidad y tamaño, estimación (%)",
                 "showDescription": true,
-                "description": "Cada celda es un porcentaje propio; no se suman. Celda vacía: menos de 100 empresas"
+                "description": "Reparte el % del INE de cada comunidad según la diferencia por tamaño de España; por eso la proporción entre tamaños es la misma en todas. Celda en blanco: menos de 100 empresas"
               }
             }
           },
