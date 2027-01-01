@@ -111,4 +111,4 @@ customProperties:
 - property: ar_ai_readiness
   value:
     status: partial
-    evidence: Gold facts ready; metric views and Genie verified questions pending
+    evidence: Gold facts and eight metric views ready (01/01/2027); Genie verified questions pending

@@ -1,0 +1,37 @@
+# Metric view over fct_ai_public_grants_by_region (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Public grants for AI (C7, BDNS) by year, region of the granting administration and level. Central government is its own group, never shared out between regions. The current year is partial. Origen de los datos: Intervención General de la Administración del Estado.
+source: ${catalog}.${schema}.fct_ai_public_grants_by_region
+dimensions:
+  - name: grant_year_code
+    expr: grant_year_code
+    synonyms: [año]
+  - name: territory_group_code
+    expr: territory_group_code
+  - name: territory_code
+    expr: territory_code
+  - name: territory_name
+    expr: territory_name
+    synonyms: [comunidad autónoma]
+  - name: administration_level_code
+    expr: administration_level_code
+    synonyms: [nivel de administración]
+  - name: partial_year_flag
+    expr: partial_year_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: grants_cnt
+    expr: SUM(source.grants_cnt)
+    comment: "Grants"
+    synonyms: [ayudas, concesiones]
+  - name: amount_amt
+    expr: SUM(source.amount_amt)
+    comment: "Granted amount, EUR"
+    synonyms: [importe]
+  - name: companies_cnt
+    expr: SUM(source.companies_cnt)
+    comment: "Companies among the beneficiaries; a company in two groups counts twice"
+  - name: row_cnt
+    expr: COUNT(1)

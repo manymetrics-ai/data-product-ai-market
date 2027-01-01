@@ -1,0 +1,40 @@
+# Metric view over fct_ai_grant_calls (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  AI grant calls with their granting body and region, to see which programmes repeat. Source: BDNS (IGAE).
+source: ${catalog}.${schema}.fct_ai_grant_calls
+dimensions:
+  - name: call_id
+    expr: call_id
+  - name: call_title_name
+    expr: call_title_name
+    synonyms: [convocatoria]
+  - name: administration_level_code
+    expr: administration_level_code
+  - name: administration_name
+    expr: administration_name
+  - name: granting_body_name
+    expr: granting_body_name
+    synonyms: [órgano concedente]
+  - name: territory_name
+    expr: territory_name
+  - name: grant_years_cnt
+    expr: grant_years_cnt
+    comment: "Years with grants"
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: calls_cnt
+    expr: COUNT(DISTINCT source.call_id)
+    comment: "Calls"
+  - name: grants_cnt
+    expr: SUM(source.grants_cnt)
+    comment: "Grants"
+  - name: companies_cnt
+    expr: SUM(source.companies_cnt)
+    comment: "Companies among the beneficiaries"
+  - name: amount_amt
+    expr: SUM(source.amount_amt)
+    comment: "Granted amount, EUR"
+  - name: row_cnt
+    expr: COUNT(1)

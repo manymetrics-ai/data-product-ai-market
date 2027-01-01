@@ -9,6 +9,10 @@ sync:
     - ../10_product
 
 variables:
+  warehouse_id:
+    description: SQL warehouse that runs the dashboard queries
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
   catalog:
     description: Unity Catalog catalog of the target
   schema:
@@ -34,6 +38,12 @@ targets:
 # declaring an existing schema here would make the first deploy fail.
 
 resources:
+  dashboards:
+    ai_market:
+      display_name: "03. data product - ai market - adopción y subvención"
+      file_path: ./dashboards/ai_market.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false   # each viewer uses their own permissions; shared only inside the account
   jobs:
     ai_market_ingest:
       name: ai_market_ingest
@@ -78,6 +88,19 @@ resources:
             - task_key: ingest_bdns
           pipeline_task:
             pipeline_id: ${resources.pipelines.ai_market_bronze.id}
+        - task_key: create_metric_views
+          depends_on:
+            - task_key: refresh_bronze
+          environment_key: default
+          spark_python_task:
+            python_file: ../10_product/ai_market/metric_views/create_metric_views.py
+            parameters:
+              - --dir
+              - ${workspace.file_path}/10_product/ai_market/metric_views
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
         - task_key: housekeeping
           depends_on:
             - task_key: refresh_bronze

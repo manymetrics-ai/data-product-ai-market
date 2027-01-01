@@ -1,0 +1,28 @@
+# Metric view over fct_ai_companies_by_region (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Enterprises using AI by region (C3, INE ICT survey). Territory 00 is the national row. Source: INE.
+source: ${catalog}.${schema}.fct_ai_companies_by_region
+dimensions:
+  - name: territory_code
+    expr: territory_code
+  - name: territory_name
+    expr: territory_name
+    synonyms: [comunidad autónoma, región]
+  - name: reference_period_code
+    expr: reference_period_code
+    synonyms: [periodo]
+  - name: estimate_flag
+    expr: estimate_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.ai_use_pct) END
+    comment: "% of enterprises with 10 or more employees using AI (INE); NULL unless one region"
+    synonyms: [porcentaje de empresas que usan IA]
+  - name: ai_companies_estimate_cnt
+    expr: SUM(source.ai_companies_estimate_cnt) FILTER (WHERE source.territory_code <> '00')
+    comment: "Estimated enterprises using AI, sum of the regions (national row excluded)"
+  - name: row_cnt
+    expr: COUNT(1)

@@ -1,0 +1,29 @@
+# Metric view over fct_ai_companies_by_region_size (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Enterprises using AI by region and size band (C4): synthetic estimate adjusted to the published regional and size margins. Cells with fewer than 100 enterprises are non-significant. Source: INE.
+source: ${catalog}.${schema}.fct_ai_companies_by_region_size
+dimensions:
+  - name: territory_code
+    expr: territory_code
+  - name: territory_name
+    expr: territory_name
+    synonyms: [comunidad autónoma]
+  - name: size_emp_code
+    expr: size_emp_code
+    synonyms: [tamaño]
+  - name: reference_period_code
+    expr: reference_period_code
+  - name: non_significant_flag
+    expr: non_significant_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.ai_use_pct) END
+    comment: "Estimated % of enterprises using AI in the cell; NULL unless one region and one band"
+  - name: ai_companies_estimate_cnt
+    expr: SUM(source.ai_companies_estimate_cnt)
+    comment: "Estimated enterprises using AI"
+  - name: row_cnt
+    expr: COUNT(1)

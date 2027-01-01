@@ -1,0 +1,29 @@
+# Metric view over fct_ai_use_spain_vs_eu27 (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Spain against the EU27 in AI use by year, size and sector (C9). Source: Eurostat.
+source: ${catalog}.${schema}.fct_ai_use_spain_vs_eu27
+dimensions:
+  - name: breakdown_type_code
+    expr: breakdown_type_code
+  - name: breakdown_code
+    expr: breakdown_code
+  - name: year_code
+    expr: year_code
+    synonyms: [año]
+  - name: low_reliability_flag
+    expr: low_reliability_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: es_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.es_ai_use_pct) END
+    comment: "Spain, %"
+  - name: eu27_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.eu27_ai_use_pct) END
+    comment: "EU27, %"
+  - name: gap_eu27_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.gap_eu27_pct) END
+    comment: "Spain minus EU27, points"
+  - name: row_cnt
+    expr: COUNT(1)

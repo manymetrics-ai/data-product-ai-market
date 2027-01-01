@@ -1,0 +1,896 @@
+{
+  "datasets": [
+    {
+      "name": "ds_size",
+      "displayName": "Eurostat, empresas que usan IA por tamaño, último año",
+      "queryLines": [
+        "SELECT CASE size_emp_code WHEN '10-49' THEN '1. De 10 a 49' WHEN '50-249' THEN '2. De 50 a 249' WHEN 'GE250' THEN '3. 250 o más' ELSE '0. Total (10 o más)' END AS size_name,\n",
+        "  MEASURE(es_ai_use_pct) AS es_ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_size\n",
+        "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_size)\n",
+        "GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_eu",
+      "displayName": "Eurostat, España y UE-27 por año (10 o más empleados)",
+      "queryLines": [
+        "SELECT year_code, 'España' AS territory_name, MEASURE(es_ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_use_spain_vs_eu27 WHERE breakdown_type_code = 'size' AND breakdown_code = 'GE10' GROUP BY ALL\n",
+        "UNION ALL\n",
+        "SELECT year_code, 'UE-27', MEASURE(eu27_ai_use_pct)\n",
+        "FROM workspace.data_product_ai_market.metric_ai_use_spain_vs_eu27 WHERE breakdown_type_code = 'size' AND breakdown_code = 'GE10' GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_sector",
+      "displayName": "Eurostat, empresas que usan IA por sector, último año (sin celdas no significativas)",
+      "queryLines": [
+        "SELECT nace_eurostat_name, MEASURE(es_ai_use_pct) AS es_ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_sector\n",
+        "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector) AND NOT non_significant_flag\n",
+        "GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_region",
+      "displayName": "INE, empresas que usan IA por comunidad",
+      "queryLines": [
+        "SELECT territory_name, MEASURE(ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region WHERE territory_code <> '00' GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_region_size",
+      "displayName": "INE, estimación por comunidad y tamaño (sin celdas no significativas)",
+      "queryLines": [
+        "SELECT territory_name, CASE size_emp_code WHEN '10-49' THEN 'De 10 a 49' WHEN '50-249' THEN 'De 50 a 249' ELSE '250 o más' END AS size_name,\n",
+        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_grants_year",
+      "displayName": "BDNS, importe concedido por año, Estado y comunidades",
+      "queryLines": [
+        "SELECT grant_year_code, CASE territory_group_code WHEN 'central_government' THEN 'Administración General del Estado' ELSE 'Comunidades, entes locales y universidades' END AS group_name,\n",
+        "  ROUND(MEASURE(amount_amt) / 1e6, 2) AS amount_m\n",
+        "FROM workspace.data_product_ai_market.metric_ai_public_grants_by_region GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_grants_region",
+      "displayName": "BDNS, importe concedido por comunidad, año más reciente",
+      "queryLines": [
+        "SELECT territory_name, ROUND(MEASURE(amount_amt) / 1e6, 2) AS amount_m\n",
+        "FROM workspace.data_product_ai_market.metric_ai_public_grants_by_region\n",
+        "WHERE territory_group_code = 'region' AND grant_year_code = (SELECT MAX(grant_year_code) FROM workspace.data_product_ai_market.fct_ai_public_grants_by_region)\n",
+        "GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_tenders_region",
+      "displayName": "PLACSP, expedientes de IA por comunidad, año más reciente",
+      "queryLines": [
+        "SELECT coalesce(territory_name, CASE territory_group_code WHEN 'national_scope' THEN 'Ámbito estatal' ELSE 'Sin territorio' END) AS territory_name,\n",
+        "  MEASURE(files_cnt) AS files_cnt, ROUND(MEASURE(awarded_amt) / 1e6, 2) AS awarded_m\n",
+        "FROM workspace.data_product_ai_market.metric_ai_public_tenders_by_region\n",
+        "WHERE tender_year_code = (SELECT MAX(tender_year_code) FROM workspace.data_product_ai_market.fct_ai_public_tenders_by_region)\n",
+        "GROUP BY ALL\n"
+      ]
+    },
+    {
+      "name": "ds_calls",
+      "displayName": "BDNS, las 10 convocatorias con más empresas beneficiarias",
+      "queryLines": [
+        "SELECT left(call_title_name, 70) AS call_name, MEASURE(companies_cnt) AS companies_cnt\n",
+        "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL ORDER BY companies_cnt DESC LIMIT 10\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "p1",
+      "displayName": "1. Adopción en España",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "t11",
+            "textbox_spec": "# Una de cada cinco empresas españolas de 10 o más empleados ya usa inteligencia artificial\nEurostat · Anual · España frente a la UE-27. Cuanto mayor es la empresa, mayor es el uso"
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "w12",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_size",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "size_name",
+                      "expression": "`size_name`"
+                    },
+                    {
+                      "name": "es_ai_use_pct",
+                      "expression": "`es_ai_use_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "size_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Empleados",
+                  "axis": {
+                    "title": "Empleados"
+                  }
+                },
+                "y": {
+                  "fieldName": "es_ai_use_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "axis": {
+                    "title": "%"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Empresas que usan IA por tamaño, último año (%)",
+                "showDescription": true,
+                "description": "Eurostat. Porcentaje de empresas de cada tamaño"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w13",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_eu",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "year_code",
+                      "expression": "`year_code`"
+                    },
+                    {
+                      "name": "ai_use_pct",
+                      "expression": "`ai_use_pct`"
+                    },
+                    {
+                      "name": "territory_name",
+                      "expression": "`territory_name`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "year_code",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Año",
+                  "axis": {
+                    "title": "Año"
+                  }
+                },
+                "y": {
+                  "fieldName": "ai_use_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "axis": {
+                    "title": "%"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                },
+                "color": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "España y UE-27, empresas de 10 o más empleados (%)",
+                "showDescription": true,
+                "description": "Eurostat. 2022 sin dato: Eurostat no publicó el indicador"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t14",
+            "textbox_spec": "**Qué significa.** El uso de IA casi se ha triplicado en España desde 2021 y va a la par con Europa. La diferencia está en el tamaño: las grandes empresas lo usan mucho más que las pequeñas, y ahí está el recorrido."
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "t15",
+            "textbox_spec": "Fuente: Eurostat (isoc_eb_ai, isoc_eb_ain2). Estadísticas públicas agregadas; no es una estadística oficial. Prototipo de manymetrics.ai."
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "p2",
+      "displayName": "2. Sectores y comunidades",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "t21",
+            "textbox_spec": "# Dónde se concentra el uso de IA: sectores y comunidades\nSectores según Eurostat (2025); comunidades según el INE (primer trimestre de 2026). Son fuentes distintas y no se mezclan en un mismo gráfico"
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "w22",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_sector",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "nace_eurostat_name",
+                      "expression": "`nace_eurostat_name`"
+                    },
+                    {
+                      "name": "es_ai_use_pct",
+                      "expression": "`es_ai_use_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "nace_eurostat_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Sector",
+                  "axis": {
+                    "title": "Sector"
+                  }
+                },
+                "y": {
+                  "fieldName": "es_ai_use_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "axis": {
+                    "title": "%"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Empresas que usan IA por sector, España (%)",
+                "showDescription": true,
+                "description": "Eurostat. Referencia: total de España, 20,27 % en 2025. Sin sectores con menos de 100 empresas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t23",
+            "textbox_spec": "Fuente: Eurostat (isoc_eb_ai, isoc_eb_ain2). Estadísticas públicas agregadas; no es una estadística oficial. Prototipo de manymetrics.ai."
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "w24",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_region",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "territory_name",
+                      "expression": "`territory_name`"
+                    },
+                    {
+                      "name": "ai_use_pct",
+                      "expression": "`ai_use_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
+                "y": {
+                  "fieldName": "ai_use_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "axis": {
+                    "title": "%"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Empresas que usan IA por comunidad (%)",
+                "showDescription": true,
+                "description": "INE. Empresas de 10 o más empleados"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w25",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_region_size",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "territory_name",
+                      "expression": "`territory_name`"
+                    },
+                    {
+                      "name": "ai_use_pct",
+                      "expression": "`ai_use_pct`"
+                    },
+                    {
+                      "name": "size_name",
+                      "expression": "`size_name`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
+                "y": {
+                  "fieldName": "ai_use_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "%",
+                  "axis": {
+                    "title": "%"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                },
+                "color": {
+                  "fieldName": "size_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Por comunidad y tamaño, estimación (%)",
+                "showDescription": true,
+                "description": "Estimación ajustada a las cifras publicadas del INE. Sin celdas con menos de 100 empresas"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 9,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t26",
+            "textbox_spec": "Fuente: INE, Encuesta sobre el uso de TIC y del comercio electrónico en las empresas, primer trimestre de 2026 (CC BY 4.0). La tabla por comunidad y tamaño es una estimación de manymetrics.ai ajustada a las cifras publicadas."
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "p3",
+      "displayName": "3. Dinero público en IA",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "t31",
+            "textbox_spec": "# El dinero público para IA: quién lo concede y dónde se contrata\nSubvenciones (BDNS) y licitaciones (PLACSP) cuyo título menciona la inteligencia artificial"
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "w32",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_grants_year",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "grant_year_code",
+                      "expression": "`grant_year_code`"
+                    },
+                    {
+                      "name": "amount_m",
+                      "expression": "`amount_m`"
+                    },
+                    {
+                      "name": "group_name",
+                      "expression": "`group_name`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "grant_year_code",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Año",
+                  "axis": {
+                    "title": "Año"
+                  }
+                },
+                "y": {
+                  "fieldName": "amount_m",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "M€",
+                  "axis": {
+                    "title": "M€"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                },
+                "color": {
+                  "fieldName": "group_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Importe concedido por año (millones de €)",
+                "showDescription": true,
+                "description": "BDNS. El Estado es un grupo aparte: no se reparte entre comunidades"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w33",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_grants_region",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "territory_name",
+                      "expression": "`territory_name`"
+                    },
+                    {
+                      "name": "amount_m",
+                      "expression": "`amount_m`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
+                "y": {
+                  "fieldName": "amount_m",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "M€",
+                  "axis": {
+                    "title": "M€"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Importe concedido por comunidad, último año (millones de €)",
+                "showDescription": true,
+                "description": "BDNS. Comunidad de la administración que concede, no del beneficiario"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w34",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tenders_region",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "territory_name",
+                      "expression": "`territory_name`"
+                    },
+                    {
+                      "name": "files_cnt",
+                      "expression": "`files_cnt`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
+                "y": {
+                  "fieldName": "files_cnt",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Expedientes",
+                  "axis": {
+                    "title": "Expedientes"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Licitaciones de IA por comunidad, último año (expedientes)",
+                "showDescription": true,
+                "description": "PLACSP. Lugar de ejecución. Madrid incluye organismos estatales que declaran Madrid"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "w35",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_calls",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "call_name",
+                      "expression": "`call_name`"
+                    },
+                    {
+                      "name": "companies_cnt",
+                      "expression": "`companies_cnt`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "call_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Convocatoria",
+                  "axis": {
+                    "title": "Convocatoria"
+                  }
+                },
+                "y": {
+                  "fieldName": "companies_cnt",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Empresas",
+                  "axis": {
+                    "title": "Empresas"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Las 10 convocatorias con más empresas beneficiarias",
+                "showDescription": true,
+                "description": "BDNS. Programas que se repiten: conviene prepararse antes de que abran"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 8,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t36",
+            "textbox_spec": "Origen de los datos: Intervención General de la Administración del Estado (BDNS). Fuente: Plataforma de Contratación del Sector Público (PLACSP). Solo se busca en el título, así que las cifras son un mínimo. El año en curso está incompleto."
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    }
+  }
+}

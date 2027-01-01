@@ -1,0 +1,32 @@
+# Metric view over fct_ai_companies_by_sector (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Enterprises using AI in Spain by Eurostat NACE aggregate (C2). Non-significant cells (fewer than 100 enterprises) are kept but excluded from rankings. Source: Eurostat; INE DIRCE.
+source: ${catalog}.${schema}.fct_ai_companies_by_sector
+dimensions:
+  - name: year_code
+    expr: year_code
+    synonyms: [año]
+  - name: nace_eurostat_code
+    expr: nace_eurostat_code
+  - name: nace_eurostat_name
+    expr: nace_eurostat_name
+    synonyms: [sector, actividad]
+  - name: low_reliability_flag
+    expr: low_reliability_flag
+  - name: non_significant_flag
+    expr: non_significant_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: es_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.es_ai_use_pct) END
+    comment: "Spain, % of enterprises using AI (Eurostat); NULL unless one year and one sector"
+  - name: eu27_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.eu27_ai_use_pct) END
+    comment: "EU27, % of enterprises using AI (Eurostat)"
+  - name: ai_companies_estimate_cnt
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.ai_companies_estimate_cnt) END
+    comment: "Estimated enterprises using AI in the sector; sectors overlap, so they are never added"
+  - name: row_cnt
+    expr: COUNT(1)

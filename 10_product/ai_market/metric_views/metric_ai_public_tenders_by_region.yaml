@@ -1,0 +1,44 @@
+# Metric view over fct_ai_public_tenders_by_region (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Public tenders for AI (C8, PLACSP) by year, region of the place of execution, contracting body and status, once per file. Awarded amount only for ADJ and RES. Madrid includes central bodies. Title-only search: lower bound.
+source: ${catalog}.${schema}.fct_ai_public_tenders_by_region
+dimensions:
+  - name: tender_year_code
+    expr: tender_year_code
+    synonyms: [año]
+  - name: territory_group_code
+    expr: territory_group_code
+  - name: territory_code
+    expr: territory_code
+  - name: territory_name
+    expr: territory_name
+    synonyms: [comunidad autónoma]
+  - name: contracting_party_name
+    expr: contracting_party_name
+    synonyms: [órgano de contratación]
+  - name: status_code
+    expr: status_code
+    synonyms: [estado]
+  - name: partial_year_flag
+    expr: partial_year_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: files_cnt
+    expr: SUM(source.files_cnt)
+    comment: "Files (expedientes)"
+    synonyms: [expedientes, licitaciones]
+  - name: lots_cnt
+    expr: SUM(source.lots_cnt)
+    comment: "Lots"
+  - name: budget_amt
+    expr: SUM(source.budget_amt)
+    comment: "Budget without taxes, EUR"
+    synonyms: [presupuesto]
+  - name: awarded_amt
+    expr: SUM(source.awarded_amt)
+    comment: "Awarded amount without taxes, EUR (ADJ and RES only)"
+    synonyms: [importe adjudicado]
+  - name: row_cnt
+    expr: COUNT(1)

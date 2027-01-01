@@ -1,0 +1,36 @@
+# Metric view over fct_ai_companies_by_size (AI Market, approved 01/01/2027).
+version: 1.1
+comment: >-
+  Enterprises using AI in Spain by size band (C1). Eurostat percentages applied to INE DIRCE counts: the counts are estimates. GE10 is the total row. Never mix with INE survey figures in one chart. Source: Eurostat; INE DIRCE.
+source: ${catalog}.${schema}.fct_ai_companies_by_size
+dimensions:
+  - name: year_code
+    expr: year_code
+    synonyms: [año]
+  - name: size_emp_code
+    expr: size_emp_code
+    comment: "10-49, 50-249, GE250 bands; GE10 total"
+    synonyms: [tamaño]
+  - name: estimate_flag
+    expr: estimate_flag
+  - name: es_low_reliability_flag
+    expr: es_low_reliability_flag
+  - name: source_citation_name
+    expr: source_citation_name
+measures:
+  - name: es_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.es_ai_use_pct) END
+    comment: "Spain, % of enterprises using AI (Eurostat); NULL unless one year and one band"
+    synonyms: [porcentaje de empresas que usan IA]
+  - name: eu27_ai_use_pct
+    expr: CASE WHEN COUNT(1) = 1 THEN MAX(source.eu27_ai_use_pct) END
+    comment: "EU27, % of enterprises using AI (Eurostat)"
+  - name: ai_companies_estimate_cnt
+    expr: SUM(source.ai_companies_estimate_cnt) FILTER (WHERE source.size_emp_code <> 'GE10')
+    comment: "Estimated enterprises using AI, sum of the size bands (the GE10 total row is excluded to avoid counting twice)"
+    synonyms: [empresas que usan IA]
+  - name: companies_in_scope_cnt
+    expr: SUM(source.companies_in_scope_cnt) FILTER (WHERE source.size_emp_code <> 'GE10')
+    comment: "Enterprises of 10 or more employees (INE DIRCE), sum of the size bands"
+  - name: row_cnt
+    expr: COUNT(1)

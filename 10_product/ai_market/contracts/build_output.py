@@ -204,7 +204,7 @@ dims = [
     ("d7_contracts_interoperability", "met", "ODCS v3.2.0 contracts for seven sources and the Gold output, validated in CI; classification version in every correspondence table"),
     ("d8_security_privacy", "met", "Public data; BDNS natural persons dissociated before Bronze (contract rule); HubSpot crossing (C10) and the lead list kept private"),
     ("d9_operations_performance", "met", "Serverless job of three tasks, about 5 minutes; monthly schedule for annual sources"),
-    ("ar_ai_readiness", "partial", "Gold facts ready; metric views and Genie verified questions pending"),
+    ("ar_ai_readiness", "partial", "Gold facts and eight metric views ready (01/01/2027); Genie verified questions pending"),
 ]
 card = {
     "apiVersion": "v1.1.0", "kind": "DataProduct", "id": "ai_market", "name": "ai_market", "version": "1.0.0",
