@@ -1,10 +1,22 @@
 {
   "datasets": [
     {
+      "name": "ds_hero",
+      "displayName": "Eurostat, cifra principal: España y UE-27 en el último año, empresas estimadas",
+      "queryLines": [
+        "SELECT MAX(year_code) AS year_code,\n",
+        "  MAX(CASE WHEN size_emp_code = 'GE10' THEN es_ai_use_pct END) AS es_ai_use_pct,\n",
+        "  MAX(CASE WHEN size_emp_code = 'GE10' THEN eu27_ai_use_pct END) AS eu27_ai_use_pct,\n",
+        "  SUM(CASE WHEN size_emp_code <> 'GE10' THEN ai_companies_estimate_cnt END) AS ai_companies_estimate_cnt\n",
+        "FROM workspace.data_product_ai_market.fct_ai_companies_by_size WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_size)\n"
+      ]
+    },
+    {
       "name": "ds_size",
       "displayName": "Eurostat, empresas que usan IA por tamaño, último año",
       "queryLines": [
-        "SELECT CASE size_emp_code WHEN '10-49' THEN '1. De 10 a 49' WHEN '50-249' THEN '2. De 50 a 249' WHEN 'GE250' THEN '3. 250 o más' ELSE '0. Total (10 o más)' END AS size_name,\n",
+        "SELECT CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' WHEN 'GE250' THEN 'Grande (250 o más)' ELSE 'Total (10 o más)' END AS size_name,\n",
+        "  CASE WHEN size_emp_code = 'GE10' THEN 'Total' ELSE 'Por tamaño' END AS bar_type_name,\n",
         "  MEASURE(es_ai_use_pct) AS es_ai_use_pct\n",
         "FROM workspace.data_product_ai_market.metric_ai_companies_by_size\n",
         "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_size)\n",
@@ -13,38 +25,78 @@
     },
     {
       "name": "ds_eu",
-      "displayName": "Eurostat, España y UE-27 por año (10 o más empleados)",
+      "displayName": "Eurostat, España y UE-27 por año (10 o más empleados); 2022 sin dato",
       "queryLines": [
         "SELECT year_code, 'España' AS territory_name, MEASURE(es_ai_use_pct) AS ai_use_pct\n",
         "FROM workspace.data_product_ai_market.metric_ai_use_spain_vs_eu27 WHERE breakdown_type_code = 'size' AND breakdown_code = 'GE10' GROUP BY ALL\n",
         "UNION ALL\n",
         "SELECT year_code, 'UE-27', MEASURE(eu27_ai_use_pct)\n",
-        "FROM workspace.data_product_ai_market.metric_ai_use_spain_vs_eu27 WHERE breakdown_type_code = 'size' AND breakdown_code = 'GE10' GROUP BY ALL\n"
+        "FROM workspace.data_product_ai_market.metric_ai_use_spain_vs_eu27 WHERE breakdown_type_code = 'size' AND breakdown_code = 'GE10' GROUP BY ALL\n",
+        "UNION ALL\n",
+        "SELECT '2022 (sin dato)', t, CAST(NULL AS DOUBLE) FROM VALUES ('España'), ('UE-27') AS v(t)\n"
       ]
     },
     {
       "name": "ds_sector",
-      "displayName": "Eurostat, empresas que usan IA por sector, último año (sin celdas no significativas)",
+      "displayName": "Eurostat, empresas que usan IA por sector, último año (un solo nivel, sin celdas no significativas)",
       "queryLines": [
-        "SELECT nace_eurostat_name, MEASURE(es_ai_use_pct) AS es_ai_use_pct\n",
+        "SELECT * FROM (\n",
+        "SELECT CASE nace_eurostat_code\n",
+        "    WHEN 'C10-C12' THEN 'Alimentación, bebidas y tabaco'\n",
+        "    WHEN 'C13-C15' THEN 'Textil, confección y cuero'\n",
+        "    WHEN 'C16-C18' THEN 'Madera, papel y artes gráficas'\n",
+        "    WHEN 'C20' THEN 'Química'\n",
+        "    WHEN 'C21' THEN 'Farmacéutica'\n",
+        "    WHEN 'C22_C23' THEN 'Caucho, plásticos y minerales no metálicos'\n",
+        "    WHEN 'C24_C25' THEN 'Metalurgia y productos metálicos'\n",
+        "    WHEN 'C27' THEN 'Material eléctrico'\n",
+        "    WHEN 'C28' THEN 'Maquinaria y equipo'\n",
+        "    WHEN 'C29_C30' THEN 'Vehículos y material de transporte'\n",
+        "    WHEN 'C31-C33' THEN 'Muebles, otras manufacturas y reparación'\n",
+        "    WHEN 'E' THEN 'Agua, saneamiento y residuos'\n",
+        "    WHEN 'F' THEN 'Construcción'\n",
+        "    WHEN 'G45' THEN 'Venta y reparación de vehículos'\n",
+        "    WHEN 'G46' THEN 'Comercio al por mayor'\n",
+        "    WHEN 'G47' THEN 'Comercio al por menor'\n",
+        "    WHEN 'H' THEN 'Transporte y almacenamiento'\n",
+        "    WHEN 'I' THEN 'Hostelería'\n",
+        "    WHEN 'J62_J63' THEN 'Programación y servicios de información'\n",
+        "    WHEN 'L68' THEN 'Inmobiliarias'\n",
+        "    WHEN 'M69-M71' THEN 'Jurídicas, contables, consultoría e ingeniería'\n",
+        "    WHEN 'M73-M75' THEN 'Publicidad, estudios de mercado y otras profesionales'\n",
+        "    WHEN 'N77-N82_X_N79' THEN 'Servicios administrativos y auxiliares'\n",
+        "    WHEN 'N79' THEN 'Agencias de viajes'\n",
+        "    ELSE nace_eurostat_name END AS sector_name,\n",
+        "  'Sector' AS bar_type_name,\n",
+        "  MEASURE(es_ai_use_pct) AS es_ai_use_pct\n",
         "FROM workspace.data_product_ai_market.metric_ai_companies_by_sector\n",
-        "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector) AND NOT non_significant_flag\n",
+        "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector)\n",
+        "  AND NOT non_significant_flag\n",
+        "  AND nace_eurostat_code <> 'I55'\n",
+        "GROUP BY ALL\n",
+        ") WHERE es_ai_use_pct IS NOT NULL\n",
+        "UNION ALL\n",
+        "SELECT 'Total España (10 o más)', 'Total', MEASURE(es_ai_use_pct)\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_size\n",
+        "WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_sector) AND size_emp_code = 'GE10'\n",
         "GROUP BY ALL\n"
       ]
     },
     {
       "name": "ds_region",
-      "displayName": "INE, empresas que usan IA por comunidad",
+      "displayName": "INE, empresas que usan IA por comunidad, con el total de España",
       "queryLines": [
-        "SELECT territory_name, MEASURE(ai_use_pct) AS ai_use_pct\n",
-        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region WHERE territory_code <> '00' GROUP BY ALL\n"
+        "SELECT CASE WHEN territory_code = '00' THEN 'Total España' ELSE territory_name END AS territory_name,\n",
+        "  CASE WHEN territory_code = '00' THEN 'Total' ELSE 'Comunidad' END AS bar_type_name,\n",
+        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region GROUP BY ALL\n"
       ]
     },
     {
       "name": "ds_region_size",
       "displayName": "INE, estimación por comunidad y tamaño (sin celdas no significativas)",
       "queryLines": [
-        "SELECT territory_name, CASE size_emp_code WHEN '10-49' THEN 'De 10 a 49' WHEN '50-249' THEN 'De 50 a 249' ELSE '250 o más' END AS size_name,\n",
+        "SELECT territory_name, CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' WHEN 'GE250' THEN 'Grande (250 o más)' ELSE 'Total (10 o más)' END AS size_name,\n",
         "  MEASURE(ai_use_pct) AS ai_use_pct\n",
         "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n"
       ]
@@ -70,21 +122,38 @@
     },
     {
       "name": "ds_tenders_region",
-      "displayName": "PLACSP, expedientes de IA por comunidad, año más reciente",
+      "displayName": "PLACSP, expedientes de IA por comunidad, año más reciente (sin comunidades con 0)",
       "queryLines": [
+        "SELECT * FROM (\n",
         "SELECT coalesce(territory_name, CASE territory_group_code WHEN 'national_scope' THEN 'Ámbito estatal' ELSE 'Sin territorio' END) AS territory_name,\n",
         "  MEASURE(files_cnt) AS files_cnt, ROUND(MEASURE(awarded_amt) / 1e6, 2) AS awarded_m\n",
         "FROM workspace.data_product_ai_market.metric_ai_public_tenders_by_region\n",
         "WHERE tender_year_code = (SELECT MAX(tender_year_code) FROM workspace.data_product_ai_market.fct_ai_public_tenders_by_region)\n",
-        "GROUP BY ALL\n"
+        "GROUP BY ALL\n",
+        ") WHERE files_cnt > 0\n"
       ]
     },
     {
       "name": "ds_calls",
-      "displayName": "BDNS, las 10 convocatorias con más empresas beneficiarias",
+      "displayName": "BDNS, las 10 convocatorias con más empresas beneficiarias (nombre corto: programa y organismo)",
       "queryLines": [
-        "SELECT left(call_title_name, 70) AS call_name, MEASURE(companies_cnt) AS companies_cnt\n",
-        "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL ORDER BY companies_cnt DESC LIMIT 10\n"
+        "SELECT CASE CAST(call_id AS STRING)\n",
+        "    WHEN '1049619' THEN 'Red.es, I+D en IA y tecnologías duales 2025'\n",
+        "    WHEN '986850' THEN 'País Vasco, IA Aplicada y Estrategia del Dato'\n",
+        "    WHEN '1069001' THEN 'País Vasco, IA Aplicada 2023'\n",
+        "    WHEN '998215' THEN 'Estado, productos para espacios de datos'\n",
+        "    WHEN '1083502' THEN 'Extremadura, implantación de IA 2026'\n",
+        "    WHEN '1065648' THEN 'Red.es, IA en salud 2025'\n",
+        "    WHEN '998696' THEN 'C. Valenciana, IA y espacios de datos'\n",
+        "    WHEN '982522' THEN 'Madrid, casos de uso de IA (RETECH)'\n",
+        "    WHEN '1040647' THEN 'Madrid, casos de uso de IA 2025'\n",
+        "    WHEN '1004559' THEN 'Estado, IA en medios de comunicación'\n",
+        "    WHEN '899020' THEN 'Ayto. de Madrid, premios de IA 2023'\n",
+        "    WHEN '965130' THEN 'Ayto. de Madrid, premios de IA 2024'\n",
+        "    ELSE left(call_title_name, 45) END AS call_name,\n",
+        "  MEASURE(companies_cnt) AS companies_cnt\n",
+        "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL\n",
+        "ORDER BY companies_cnt DESC, call_name LIMIT 10\n"
       ]
     }
   ],
@@ -108,6 +177,153 @@
         },
         {
           "widget": {
+            "name": "c16",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "es_ai_use_pct",
+                      "expression": "`es_ai_use_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "es_ai_use_pct",
+                  "displayName": "España, 10 o más empleados (%)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "España: empresas que usan IA (%)",
+                "showDescription": true,
+                "description": "Eurostat, último año publicado (2025)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c17",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "eu27_ai_use_pct",
+                      "expression": "`eu27_ai_use_pct`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "eu27_ai_use_pct",
+                  "displayName": "UE-27, 10 o más empleados (%)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "UE-27: empresas que usan IA (%)",
+                "showDescription": true,
+                "description": "Eurostat, último año publicado (2025)"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c18",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_hero",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "name": "ai_companies_estimate_cnt",
+                      "expression": "`ai_companies_estimate_cnt`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ai_companies_estimate_cnt",
+                  "displayName": "Empresas españolas que usan IA (estimación)",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Empresas españolas que usan IA (estimación)",
+                "showDescription": true,
+                "description": "Estimación de manymetrics.ai: empresas del DIRCE (INE) por el % de Eurostat de cada tamaño"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
             "name": "w12",
             "queries": [
               {
@@ -123,6 +339,10 @@
                     {
                       "name": "es_ai_use_pct",
                       "expression": "`es_ai_use_pct`"
+                    },
+                    {
+                      "name": "bar_type_name",
+                      "expression": "`bar_type_name`"
                     }
                   ]
                 }
@@ -133,16 +353,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "size_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Empleados",
-                  "axis": {
-                    "title": "Empleados"
-                  }
-                },
-                "y": {
                   "fieldName": "es_ai_use_pct",
                   "scale": {
                     "type": "quantitative"
@@ -159,21 +369,41 @@
                     }
                   }
                 },
+                "y": {
+                  "fieldName": "size_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Tamaño",
+                  "axis": {
+                    "title": "Tamaño"
+                  }
+                },
                 "label": {
                   "show": true
+                },
+                "color": {
+                  "fieldName": "bar_type_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Empresas que usan IA por tamaño, último año (%)",
                 "showDescription": true,
-                "description": "Eurostat. Porcentaje de empresas de cada tamaño"
+                "description": "Eurostat. El total, en otro color, sirve de referencia"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 5,
             "width": 3,
             "height": 6
           }
@@ -250,13 +480,13 @@
                 "showTitle": true,
                 "title": "España y UE-27, empresas de 10 o más empleados (%)",
                 "showDescription": true,
-                "description": "Eurostat. 2022 sin dato: Eurostat no publicó el indicador"
+                "description": "Eurostat. 2022 sin dato: Eurostat no publicó el indicador. Las cifras de 2025 están arriba"
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 2,
+            "y": 5,
             "width": 3,
             "height": 6
           }
@@ -268,7 +498,7 @@
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 11,
             "width": 6,
             "height": 1
           }
@@ -280,7 +510,7 @@
           },
           "position": {
             "x": 0,
-            "y": 9,
+            "y": 12,
             "width": 6,
             "height": 1
           }
@@ -315,12 +545,16 @@
                   "disaggregated": true,
                   "fields": [
                     {
-                      "name": "nace_eurostat_name",
-                      "expression": "`nace_eurostat_name`"
+                      "name": "sector_name",
+                      "expression": "`sector_name`"
                     },
                     {
                       "name": "es_ai_use_pct",
                       "expression": "`es_ai_use_pct`"
+                    },
+                    {
+                      "name": "bar_type_name",
+                      "expression": "`bar_type_name`"
                     }
                   ]
                 }
@@ -331,16 +565,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "nace_eurostat_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Sector",
-                  "axis": {
-                    "title": "Sector"
-                  }
-                },
-                "y": {
                   "fieldName": "es_ai_use_pct",
                   "scale": {
                     "type": "quantitative"
@@ -357,15 +581,35 @@
                     }
                   }
                 },
+                "y": {
+                  "fieldName": "sector_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Sector",
+                  "axis": {
+                    "title": "Sector"
+                  }
+                },
                 "label": {
                   "show": true
+                },
+                "color": {
+                  "fieldName": "bar_type_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Empresas que usan IA por sector, España (%)",
+                "title": "Empresas que usan IA por sector, España, último año (%)",
                 "showDescription": true,
-                "description": "Eurostat. Referencia: total de España, 20,27 % en 2025. Sin sectores con menos de 100 empresas"
+                "description": "Eurostat. Total de España en otro color como referencia. Sin sectores con menos de 100 empresas ni cifras poco fiables"
               }
             }
           },
@@ -373,7 +617,7 @@
             "x": 0,
             "y": 2,
             "width": 6,
-            "height": 6
+            "height": 9
           }
         },
         {
@@ -383,7 +627,7 @@
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 11,
             "width": 6,
             "height": 1
           }
@@ -405,6 +649,10 @@
                     {
                       "name": "ai_use_pct",
                       "expression": "`ai_use_pct`"
+                    },
+                    {
+                      "name": "bar_type_name",
+                      "expression": "`bar_type_name`"
                     }
                   ]
                 }
@@ -415,16 +663,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "territory_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Comunidad",
-                  "axis": {
-                    "title": "Comunidad"
-                  }
-                },
-                "y": {
                   "fieldName": "ai_use_pct",
                   "scale": {
                     "type": "quantitative"
@@ -441,23 +679,43 @@
                     }
                   }
                 },
+                "y": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
                 "label": {
                   "show": true
+                },
+                "color": {
+                  "fieldName": "bar_type_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": ""
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Empresas que usan IA por comunidad (%)",
                 "showDescription": true,
-                "description": "INE. Empresas de 10 o más empleados"
+                "description": "INE. Empresas de 10 o más empleados. Total de España en otro color"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 9,
+            "y": 12,
             "width": 3,
-            "height": 6
+            "height": 9
           }
         },
         {
@@ -471,26 +729,36 @@
                   "disaggregated": true,
                   "fields": [
                     {
+                      "name": "size_name",
+                      "expression": "`size_name`"
+                    },
+                    {
                       "name": "territory_name",
                       "expression": "`territory_name`"
                     },
                     {
                       "name": "ai_use_pct",
                       "expression": "`ai_use_pct`"
-                    },
-                    {
-                      "name": "size_name",
-                      "expression": "`size_name`"
                     }
                   ]
                 }
               }
             ],
             "spec": {
-              "version": 3,
-              "widgetType": "bar",
+              "version": 2,
+              "widgetType": "heatmap",
               "encodings": {
                 "x": {
+                  "fieldName": "size_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Tamaño",
+                  "axis": {
+                    "title": "Tamaño"
+                  }
+                },
+                "y": {
                   "fieldName": "territory_name",
                   "scale": {
                     "type": "categorical"
@@ -500,15 +768,16 @@
                     "title": "Comunidad"
                   }
                 },
-                "y": {
+                "color": {
                   "fieldName": "ai_use_pct",
                   "scale": {
-                    "type": "quantitative"
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "scheme",
+                      "scheme": "blues"
+                    }
                   },
                   "displayName": "%",
-                  "axis": {
-                    "title": "%"
-                  },
                   "format": {
                     "type": "number-plain",
                     "decimalPlaces": {
@@ -519,28 +788,21 @@
                 },
                 "label": {
                   "show": true
-                },
-                "color": {
-                  "fieldName": "size_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": ""
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Por comunidad y tamaño, estimación (%)",
                 "showDescription": true,
-                "description": "Estimación ajustada a las cifras publicadas del INE. Sin celdas con menos de 100 empresas"
+                "description": "Cada celda es un porcentaje propio; no se suman. Estimación ajustada a las cifras del INE. Sin celdas con menos de 100 empresas"
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 9,
+            "y": 12,
             "width": 3,
-            "height": 6
+            "height": 9
           }
         },
         {
@@ -550,7 +812,7 @@
           },
           "position": {
             "x": 0,
-            "y": 15,
+            "y": 21,
             "width": 6,
             "height": 1
           }
@@ -646,7 +908,7 @@
                 "showTitle": true,
                 "title": "Importe concedido por año (millones de €)",
                 "showDescription": true,
-                "description": "BDNS. El Estado es un grupo aparte: no se reparte entre comunidades"
+                "description": "BDNS. El Estado es un grupo aparte. Solo lo que la BDNS publica en la fecha de extracción (ver nota al pie)"
               }
             }
           },
@@ -654,7 +916,7 @@
             "x": 0,
             "y": 2,
             "width": 3,
-            "height": 6
+            "height": 7
           }
         },
         {
@@ -684,16 +946,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "territory_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Comunidad",
-                  "axis": {
-                    "title": "Comunidad"
-                  }
-                },
-                "y": {
                   "fieldName": "amount_m",
                   "scale": {
                     "type": "quantitative"
@@ -708,6 +960,19 @@
                       "type": "exact",
                       "places": 2
                     }
+                  }
+                },
+                "y": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
                   }
                 },
                 "label": {
@@ -726,7 +991,7 @@
             "x": 3,
             "y": 2,
             "width": 3,
-            "height": 6
+            "height": 7
           }
         },
         {
@@ -756,16 +1021,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "territory_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Comunidad",
-                  "axis": {
-                    "title": "Comunidad"
-                  }
-                },
-                "y": {
                   "fieldName": "files_cnt",
                   "scale": {
                     "type": "quantitative"
@@ -782,6 +1037,19 @@
                     }
                   }
                 },
+                "y": {
+                  "fieldName": "territory_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Comunidad",
+                  "axis": {
+                    "title": "Comunidad"
+                  }
+                },
                 "label": {
                   "show": true
                 }
@@ -796,9 +1064,9 @@
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 9,
             "width": 3,
-            "height": 6
+            "height": 8
           }
         },
         {
@@ -828,16 +1096,6 @@
               "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "call_name",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Convocatoria",
-                  "axis": {
-                    "title": "Convocatoria"
-                  }
-                },
-                "y": {
                   "fieldName": "companies_cnt",
                   "scale": {
                     "type": "quantitative"
@@ -854,6 +1112,19 @@
                     }
                   }
                 },
+                "y": {
+                  "fieldName": "call_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Convocatoria",
+                  "axis": {
+                    "title": "Convocatoria"
+                  }
+                },
                 "label": {
                   "show": true
                 }
@@ -862,25 +1133,37 @@
                 "showTitle": true,
                 "title": "Las 10 convocatorias con más empresas beneficiarias",
                 "showDescription": true,
-                "description": "BDNS. Programas que se repiten: conviene prepararse antes de que abran"
+                "description": "BDNS. Nombre corto: quién concede y programa. Programas que se repiten: conviene prepararse antes de que abran"
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 8,
+            "y": 9,
             "width": 3,
-            "height": 6
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "t37",
+            "textbox_spec": "**Ventana de publicación de la BDNS.** La BDNS publica cada concesión durante un plazo limitado y después la retira. El panel muestra solo lo publicado en la fecha de extracción (01/01/2027): ese día ya no aparecían las concesiones de 2022 y las de 2025 bajaron de 600 a 480. No es un fallo de la carga."
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 1
           }
         },
         {
           "widget": {
             "name": "t36",
-            "textbox_spec": "Origen de los datos: Intervención General de la Administración del Estado (BDNS). Fuente: Plataforma de Contratación del Sector Público (PLACSP). Solo se busca en el título, así que las cifras son un mínimo. El año en curso está incompleto."
+            "textbox_spec": "Origen de los datos: Intervención General de la Administración del Estado (BDNS), extracción del 01/01/2027. Fuente: Plataforma de Contratación del Sector Público (PLACSP). Solo se busca en el título, así que las cifras son un mínimo."
           },
           "position": {
             "x": 0,
-            "y": 14,
+            "y": 18,
             "width": 6,
             "height": 1
           }
