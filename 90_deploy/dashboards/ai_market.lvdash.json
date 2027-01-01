@@ -824,7 +824,7 @@
         {
           "widget": {
             "name": "t29",
-            "textbox_spec": "**Qué significa.** Las empresas de programación y de publicidad y estudios de mercado ya usan IA entre 2,5 y 3 veces más que la media de España (20,27 %, Eurostat). En la construcción, el comercio minorista y buena parte de la industria el uso está entre el 11 y el 17 %: ahí está el mayor recorrido. Por territorio, Cataluña, Madrid, Navarra, Ceuta y la Comunitat Valenciana superan la media de España (33,6 %, INE)."
+            "textbox_spec": "**Qué significa.** Las empresas de programación y de publicidad y estudios de mercado ya usan IA entre 2,5 y 3,2 veces más que la media de España (20,27 %, Eurostat). En la construcción, el comercio minorista y buena parte de la industria el uso está entre el 11 y el 17 %: ahí está el mayor recorrido. Por territorio, Cataluña, Madrid, Navarra, Ceuta y la Comunitat Valenciana superan la media de España (33,6 %, INE)."
           },
           "position": {
             "x": 0,
