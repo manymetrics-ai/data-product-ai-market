@@ -97,15 +97,15 @@
       "displayName": "INE, estimación por comunidad y tamaño, una columna por tamaño (sin celdas no significativas)",
       "queryLines": [
         "SELECT territory_name,\n",
-        "  MAX(CASE WHEN size_emp_code = '10-49' THEN pct END) AS small_pct,\n",
-        "  MAX(CASE WHEN size_emp_code = '50-249' THEN pct END) AS medium_pct,\n",
-        "  MAX(CASE WHEN size_emp_code = 'GE250' THEN pct END) AS large_pct\n",
+        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = '10-49' THEN pct END), 2), '.', ','), '') AS small_pct_txt,\n",
+        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = '50-249' THEN pct END), 2), '.', ','), '') AS medium_pct_txt,\n",
+        "  coalesce(replace(format_number(MAX(CASE WHEN size_emp_code = 'GE250' THEN pct END), 2), '.', ','), '') AS large_pct_txt\n",
         "FROM (\n",
         "  SELECT territory_name, size_emp_code, MEASURE(ai_use_pct) AS pct\n",
         "  FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n",
         ")\n",
         "GROUP BY territory_name\n",
-        "ORDER BY small_pct DESC\n"
+        "ORDER BY MAX(CASE WHEN size_emp_code = '10-49' THEN pct END) DESC\n"
       ]
     },
     {
@@ -161,6 +161,16 @@
         "  MEASURE(companies_cnt) AS companies_cnt\n",
         "FROM workspace.data_product_ai_market.metric_ai_grant_calls GROUP BY ALL\n",
         "ORDER BY companies_cnt DESC, call_name LIMIT 10\n"
+      ]
+    },
+    {
+      "name": "ds_region_size_long",
+      "displayName": "INE, estimación por comunidad y tamaño, formato largo (para el mapa de calor)",
+      "queryLines": [
+        "SELECT territory_name,\n",
+        "  CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' ELSE 'Grande (250 o más)' END AS size_name,\n",
+        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
+        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag AND size_emp_code <> 'GE10' GROUP BY ALL\n"
       ]
     }
   ],
@@ -733,16 +743,16 @@
                       "expression": "`territory_name`"
                     },
                     {
-                      "name": "small_pct",
-                      "expression": "`small_pct`"
+                      "name": "small_pct_txt",
+                      "expression": "`small_pct_txt`"
                     },
                     {
-                      "name": "medium_pct",
-                      "expression": "`medium_pct`"
+                      "name": "medium_pct_txt",
+                      "expression": "`medium_pct_txt`"
                     },
                     {
-                      "name": "large_pct",
-                      "expression": "`large_pct`"
+                      "name": "large_pct_txt",
+                      "expression": "`large_pct_txt`"
                     }
                   ]
                 }
@@ -793,8 +803,8 @@
                       "false",
                       "true"
                     ],
-                    "displayAs": "number",
-                    "fieldName": "small_pct",
+                    "displayAs": "string",
+                    "fieldName": "small_pct_txt",
                     "highlightLinks": false,
                     "imageHeight": "",
                     "imageTitleTemplate": "{{ @ }}",
@@ -807,10 +817,9 @@
                     "order": 100001,
                     "preserveWhitespace": false,
                     "title": "Pequeña, 10 a 49 (%)",
-                    "type": "float",
+                    "type": "string",
                     "useMonospaceFont": false,
-                    "visible": true,
-                    "numberFormat": "0.00"
+                    "visible": true
                   },
                   {
                     "alignContent": "right",
@@ -820,8 +829,8 @@
                       "false",
                       "true"
                     ],
-                    "displayAs": "number",
-                    "fieldName": "medium_pct",
+                    "displayAs": "string",
+                    "fieldName": "medium_pct_txt",
                     "highlightLinks": false,
                     "imageHeight": "",
                     "imageTitleTemplate": "{{ @ }}",
@@ -834,10 +843,9 @@
                     "order": 100002,
                     "preserveWhitespace": false,
                     "title": "Mediana, 50 a 249 (%)",
-                    "type": "float",
+                    "type": "string",
                     "useMonospaceFont": false,
-                    "visible": true,
-                    "numberFormat": "0.00"
+                    "visible": true
                   },
                   {
                     "alignContent": "right",
@@ -847,8 +855,8 @@
                       "false",
                       "true"
                     ],
-                    "displayAs": "number",
-                    "fieldName": "large_pct",
+                    "displayAs": "string",
+                    "fieldName": "large_pct_txt",
                     "highlightLinks": false,
                     "imageHeight": "",
                     "imageTitleTemplate": "{{ @ }}",
@@ -861,10 +869,9 @@
                     "order": 100003,
                     "preserveWhitespace": false,
                     "title": "Grande, 250 o más (%)",
-                    "type": "float",
+                    "type": "string",
                     "useMonospaceFont": false,
-                    "visible": true,
-                    "numberFormat": "0.00"
+                    "visible": true
                   }
                 ]
               },
