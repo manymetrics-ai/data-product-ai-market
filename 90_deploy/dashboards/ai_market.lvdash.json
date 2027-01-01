@@ -7,7 +7,7 @@
         "SELECT MAX(year_code) AS year_code,\n",
         "  MAX(CASE WHEN size_emp_code = 'GE10' THEN es_ai_use_pct END) AS es_ai_use_pct,\n",
         "  MAX(CASE WHEN size_emp_code = 'GE10' THEN eu27_ai_use_pct END) AS eu27_ai_use_pct,\n",
-        "  SUM(CASE WHEN size_emp_code <> 'GE10' THEN ai_companies_estimate_cnt END) AS ai_companies_estimate_cnt\n",
+        "  replace(format_number(SUM(CASE WHEN size_emp_code <> 'GE10' THEN ai_companies_estimate_cnt END), 0), ',', '.') AS ai_companies_estimate_txt\n",
         "FROM workspace.data_product_ai_market.fct_ai_companies_by_size WHERE year_code = (SELECT MAX(year_code) FROM workspace.data_product_ai_market.fct_ai_companies_by_size)\n"
       ]
     },
@@ -94,11 +94,18 @@
     },
     {
       "name": "ds_region_size",
-      "displayName": "INE, estimación por comunidad y tamaño (sin celdas no significativas)",
+      "displayName": "INE, estimación por comunidad y tamaño, una columna por tamaño (sin celdas no significativas)",
       "queryLines": [
-        "SELECT territory_name, CASE size_emp_code WHEN '10-49' THEN 'Pequeña (10 a 49)' WHEN '50-249' THEN 'Mediana (50 a 249)' WHEN 'GE250' THEN 'Grande (250 o más)' ELSE 'Total (10 o más)' END AS size_name,\n",
-        "  MEASURE(ai_use_pct) AS ai_use_pct\n",
-        "FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n"
+        "SELECT territory_name,\n",
+        "  MAX(CASE WHEN size_emp_code = '10-49' THEN pct END) AS small_pct,\n",
+        "  MAX(CASE WHEN size_emp_code = '50-249' THEN pct END) AS medium_pct,\n",
+        "  MAX(CASE WHEN size_emp_code = 'GE250' THEN pct END) AS large_pct\n",
+        "FROM (\n",
+        "  SELECT territory_name, size_emp_code, MEASURE(ai_use_pct) AS pct\n",
+        "  FROM workspace.data_product_ai_market.metric_ai_companies_by_region_size WHERE NOT non_significant_flag GROUP BY ALL\n",
+        ")\n",
+        "GROUP BY territory_name\n",
+        "ORDER BY small_pct DESC\n"
       ]
     },
     {
@@ -284,8 +291,8 @@
                   "disaggregated": true,
                   "fields": [
                     {
-                      "name": "ai_companies_estimate_cnt",
-                      "expression": "`ai_companies_estimate_cnt`"
+                      "name": "ai_companies_estimate_txt",
+                      "expression": "`ai_companies_estimate_txt`"
                     }
                   ]
                 }
@@ -296,22 +303,15 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "ai_companies_estimate_cnt",
-                  "displayName": "Empresas españolas que usan IA (estimación)",
-                  "format": {
-                    "type": "number-plain",
-                    "decimalPlaces": {
-                      "type": "exact",
-                      "places": 0
-                    }
-                  }
+                  "fieldName": "ai_companies_estimate_txt",
+                  "displayName": "Empresas españolas que usan IA (estimación)"
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Empresas españolas que usan IA (estimación)",
                 "showDescription": true,
-                "description": "Estimación de manymetrics.ai: empresas del DIRCE (INE) por el % de Eurostat de cada tamaño"
+                "description": "Estimación de manymetrics.ai con INE y Eurostat"
               }
             }
           },
@@ -729,72 +729,150 @@
                   "disaggregated": true,
                   "fields": [
                     {
-                      "name": "size_name",
-                      "expression": "`size_name`"
-                    },
-                    {
                       "name": "territory_name",
                       "expression": "`territory_name`"
                     },
                     {
-                      "name": "ai_use_pct",
-                      "expression": "`ai_use_pct`"
+                      "name": "small_pct",
+                      "expression": "`small_pct`"
+                    },
+                    {
+                      "name": "medium_pct",
+                      "expression": "`medium_pct`"
+                    },
+                    {
+                      "name": "large_pct",
+                      "expression": "`large_pct`"
                     }
                   ]
                 }
               }
             ],
             "spec": {
-              "version": 2,
-              "widgetType": "heatmap",
+              "version": 1,
+              "widgetType": "table",
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "condensed": true,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "withRowNumber": false,
               "encodings": {
-                "x": {
-                  "fieldName": "size_name",
-                  "scale": {
-                    "type": "categorical"
+                "columns": [
+                  {
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "string",
+                    "fieldName": "territory_name",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100000,
+                    "preserveWhitespace": false,
+                    "title": "Comunidad",
+                    "type": "string",
+                    "useMonospaceFont": false,
+                    "visible": true
                   },
-                  "displayName": "Tamaño",
-                  "axis": {
-                    "title": "Tamaño"
-                  }
-                },
-                "y": {
-                  "fieldName": "territory_name",
-                  "scale": {
-                    "type": "categorical"
+                  {
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "number",
+                    "fieldName": "small_pct",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100001,
+                    "preserveWhitespace": false,
+                    "title": "Pequeña, 10 a 49 (%)",
+                    "type": "float",
+                    "useMonospaceFont": false,
+                    "visible": true,
+                    "numberFormat": "0.00"
                   },
-                  "displayName": "Comunidad",
-                  "axis": {
-                    "title": "Comunidad"
-                  }
-                },
-                "color": {
-                  "fieldName": "ai_use_pct",
-                  "scale": {
-                    "type": "quantitative",
-                    "colorRamp": {
-                      "mode": "scheme",
-                      "scheme": "blues"
-                    }
+                  {
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "number",
+                    "fieldName": "medium_pct",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100002,
+                    "preserveWhitespace": false,
+                    "title": "Mediana, 50 a 249 (%)",
+                    "type": "float",
+                    "useMonospaceFont": false,
+                    "visible": true,
+                    "numberFormat": "0.00"
                   },
-                  "displayName": "%",
-                  "format": {
-                    "type": "number-plain",
-                    "decimalPlaces": {
-                      "type": "exact",
-                      "places": 2
-                    }
+                  {
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "displayAs": "number",
+                    "fieldName": "large_pct",
+                    "highlightLinks": false,
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "order": 100003,
+                    "preserveWhitespace": false,
+                    "title": "Grande, 250 o más (%)",
+                    "type": "float",
+                    "useMonospaceFont": false,
+                    "visible": true,
+                    "numberFormat": "0.00"
                   }
-                },
-                "label": {
-                  "show": true
-                }
+                ]
               },
               "frame": {
                 "showTitle": true,
                 "title": "Por comunidad y tamaño, estimación (%)",
                 "showDescription": true,
-                "description": "Cada celda es un porcentaje propio; no se suman. Estimación ajustada a las cifras del INE. Sin celdas con menos de 100 empresas"
+                "description": "Cada celda es un porcentaje propio; no se suman. Celda vacía: menos de 100 empresas"
               }
             }
           },
